@@ -307,11 +307,13 @@ const METRIC_COLS=[
   {key:'cpla',label:'CPL A',heat:'gasto',type:'brl',w:92,tip:'Gasto ÷ leads A'},
 ];
 function metricCells(d,skip){ const o={}; METRIC_COLS.forEach(c=>{ if(!skip||skip.indexOf(c.key)<0) o[c.key]=d[c.key]; }); return o; }
-const DAILY_COLS=[{key:'date',label:'Data',type:'date'},{key:'wd',label:'Dia',type:'dim',w:52},
+const DAILY_FIRST=['cpl','cpm','conv','ld','gasto'];
+const DAILY_COLS=[{key:'date',label:'Data',type:'date'},{key:'wd',label:'Dia',type:'dim',w:52}]
+  .concat(DAILY_FIRST.map(k=>METRIC_COLS.find(c=>c.key===k))).concat([
   {key:'gG',label:'Gasto Google',heat:'gasto',type:'brl',w:108},{key:'gM',label:'Gasto Meta',heat:'gasto',type:'brl',w:104},
   {key:'gQ',label:'🔥 Quente',heat:'gasto',type:'brl',w:104},{key:'gF',label:'❄️ Frio',heat:'gasto',type:'brl',w:100},
-  {key:'pq',label:'% quente',type:'html',w:86,tip:'Parte do gasto em público quente · alvo 70% (±5 pp)'}]
-  .concat(METRIC_COLS.filter(c=>c.key!=='meta'&&c.key!=='share'&&c.key!=='lb'&&c.key!=='lc'));
+  {key:'pq',label:'% quente',type:'html',w:86,tip:'Parte do gasto em público quente · alvo 70% (±5 pp)'}])
+  .concat(METRIC_COLS.filter(c=>['meta','share','lb','lc','la','cpla','gasto','cpl','cpm','conv','ld'].indexOf(c.key)<0));
 
 /* sinal de otimização = CPL vs mediana da tabela */
 function medianOf(a){ const s=a.filter(ok).sort((x,y)=>x-y); if(!s.length) return null; const m=s.length>>1; return s.length%2?s[m]:(s[m-1]+s[m])/2; }

@@ -1,0 +1,56 @@
+/* extras da casca Scale p/ o funil de terça */
+:root{--plat-g:#3B5BDB; --plat-m:#7C3AED}
+:root[data-theme="dark"]{--plat-g:#60A5FA; --plat-m:#A78BFA}
+.topbar{position:sticky; top:0; z-index:40; box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.plat-sw{display:flex; gap:4px}
+body.pg-pompeu .plat-sw, body.pg-pompeu #taxToggle{display:none}
+.filter-bar{position:sticky; top:64px; z-index:35; display:flex; flex-wrap:wrap; align-items:center; gap:6px;
+  margin:-4px 0 12px; padding:8px 12px; background:var(--accent-blue-light); border:1px solid var(--border); border-radius:10px; font-size:12px}
+.filter-bar[hidden]{display:none}
+.filter-bar .fb-t{font-weight:700; color:var(--accent-blue); margin-right:4px}
+.fchip{display:inline-flex; align-items:center; gap:6px; background:var(--surface); border:1px solid var(--accent-blue); color:var(--ink);
+  border-radius:999px; padding:3px 4px 3px 10px; max-width:420px}
+.fchip em{font-style:normal; font-size:10px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted)}
+.fchip{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.fchip button{border:0; background:var(--accent-blue); color:#fff; border-radius:999px; width:18px; height:18px; font-size:10px; cursor:pointer; flex:0 0 auto}
+/* faixa da semana */
+#weekStrip .ws{background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px 16px; margin-bottom:18px}
+.ws-head{display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; flex-wrap:wrap}
+.ws-t{font-weight:800; font-size:15px}
+.ws-s{font-size:11.5px; color:var(--muted); margin-top:2px}
+.ws-grid{display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px}
+.ws-c{background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:10px 12px; min-width:0}
+.ws-l{font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); font-weight:700}
+.ws-v{font-size:20px; font-weight:800; margin:4px 0 6px; font-variant-numeric:tabular-nums}
+.ws-v.good{color:var(--good)} .ws-v.bad{color:var(--bad)} .ws-v.warn{color:var(--yellow,#E8A400)}
+.ws-x{font-size:11.5px; color:var(--muted)} .ws-x b{color:var(--ink)}
+.ws-bar{height:6px; border-radius:99px; background:var(--border); overflow:hidden; margin-bottom:6px}
+.ws-bar i{display:block; height:100%; background:var(--accent-blue); border-radius:99px}
+@media (max-width:1200px){ .ws-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
+/* plataformas e sinal nas tabelas */
+.hm table.dt td.tg{overflow:visible}
+.pb{display:inline-block; font-size:10px; font-weight:800; padding:2px 6px; border-radius:5px; margin-right:3px; color:#fff}
+.pb.g{background:var(--plat-g)} .pb.m{background:var(--plat-m)}
+.sig{display:inline-block; font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; white-space:nowrap}
+.sig.go{background:rgba(27,175,122,.16); color:var(--good)}
+.sig.keep{background:rgba(59,91,219,.12); color:var(--accent-blue)}
+.sig.bad{background:rgba(227,73,72,.15); color:var(--bad)}
+.sig.wait{background:rgba(232,164,0,.15); color:#B98200}
+:root[data-theme="dark"] .sig.wait{color:#F5C451}
+.sig.off{color:var(--muted)}
+.hm table.dt tbody tr[data-k]{cursor:pointer}
+/* área das abas do app antigo dentro da casca */
+#page-pompeu{padding-top:4px}
+#page-funil table.dt td.dim{white-space:nowrap; text-overflow:ellipsis}
+.week-sel{appearance:auto; cursor:pointer; max-width:220px; font-weight:600}
+.week-sel.on{border-color:var(--accent-blue); color:var(--accent-blue)}
+.pace{display:inline-block; font-size:11.5px; font-weight:700; padding:1px 8px; border-radius:999px; font-variant-numeric:tabular-nums}
+.pace.ok{background:rgba(27,175,122,.16); color:var(--good)}
+.pace.warn{background:rgba(232,164,0,.16); color:#B98200}
+:root[data-theme="dark"] .pace.warn{color:#F5C451}
+.pace.bad{background:rgba(227,73,72,.15); color:var(--bad)}
+.pace.prog{background:rgba(59,91,219,.12); color:var(--accent-blue)}
+.pace.off{color:var(--muted)}
+@media (max-width:1760px){ .topbar .updated{display:none} }
+.topbar{flex-wrap:nowrap} .topbar .ptitle{flex:0 0 auto}
+@media (max-width:1280px){ .topbar{flex-wrap:wrap} }

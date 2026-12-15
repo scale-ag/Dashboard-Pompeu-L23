@@ -1,0 +1,46 @@
+name: refresh
+on:
+  workflow_dispatch:          # gatilho principal: cron-job.org faz POST a cada 30 min
+  push:
+    branches: [main]
+    paths-ignore: ['data.js'] # nao reroda quando o proprio bot commita os dados
+  schedule:
+    - cron: '17 */3 * * *'    # reserva (o Actions atrasa/pula as vezes)
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build data.js (planilhas gviz -> agregado SIP-L23)
+        shell: pwsh
+        run: pwsh -File ./build.ps1 -Mode all
+      - name: Commit data.js se mudou (a prova de corrida)
+        shell: pwsh
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if (-not (git status --porcelain data.js)) { Write-Host "sem mudancas"; exit 0 }
+          Copy-Item data.js "$env:RUNNER_TEMP/data.js"
+          $ok = $false
+          for ($i=0; $i -lt 5; $i++) {
+            git fetch origin main
+            git reset --hard origin/main
+            Copy-Item "$env:RUNNER_TEMP/data.js" data.js -Force
+            git add data.js
+            if (-not (git status --porcelain data.js)) { Write-Host "data.js igual ao origin"; $ok=$true; break }
+            git commit -m ("auto: cloud " + (Get-Date -Format 'yyyy-MM-dd HH:mm'))
+            git push origin HEAD:main
+            if ($LASTEXITCODE -eq 0) { $ok=$true; break }
+            Write-Host ("push rejeitado, retry " + ($i+1) + "...")
+            Start-Sleep -Seconds 5
+          }
+          if (-not $ok) { throw "push falhou apos 5 tentativas" }

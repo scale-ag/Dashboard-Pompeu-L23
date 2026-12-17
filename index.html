@@ -22,6 +22,8 @@
     <div class="nav-item" data-page="qualidade"><span class="ic">★</span> Qualidade &amp; Perfil</div>
     <div class="nav-item" data-page="paginas"><span class="ic">▤</span> Visão das Páginas</div>
     <div class="nav-item" data-page="grupos"><span class="ic">◨</span> Pesquisa &amp; Grupos</div>
+    <div class="nav-sep" style="margin:10px 14px 4px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;opacity:.6">Outros funis</div>
+    <div class="nav-item" data-page="cbn"><span class="ic">◆</span> Carboon · CBN &amp; GPN</div>
     <div class="foot">Somente leitura · atualiza ~30 min<br><span id="buildFoot"></span></div>
   </aside>
 
@@ -128,12 +130,53 @@
       <div class="page hm" id="page-paginas"><div id="pRoot"></div></div>
       <div class="page hm" id="page-grupos"><div id="gRoot"></div></div>
 
+      <div class="page hm" id="page-cbn">
+        <div id="cbnWarn"></div>
+        <h2 class="sec-title">Funil Carboon &amp; combinação diária</h2>
+        <div class="grid funnel-grid">
+          <div class="card"><div class="funnel" id="cFunnel"></div>
+            <p class="note"><b>Captação Carboon (CBN &amp; GPN)</b>. Meta com imposto ×1,1385 (toggle no topo). <b>Visitas</b> = LPV. <b>Leads (campanha)</b> = leads pagos atribuídos pela UTM · <b>Form. total</b> = todos os leads do formulário (inclui orgânicos/sem UTM). Variação vs período anterior de mesmo tamanho.</p>
+          </div>
+          <div class="panel">
+            <div class="panel-chart"><h3>Combinação diária</h3><p class="hint">Leads atribuídos (barras) · Gasto (linha) · CPL (eixo próprio).</p><div class="chart-box"><canvas id="cCombo"></canvas></div></div>
+            <div class="tbl-wrap tbl-normal"><table class="dt" id="cDaily"></table></div>
+            <p class="note" style="padding:10px 15px 12px">Último dia no topo · <b>clique numa data para filtrar a aba inteira</b> (Ctrl = várias).</p>
+            <div class="hfunnel-wrap"><h3>Funil de captação · do anúncio ao lead</h3><p class="hint">Quantas pessoas chegam em cada etapa e a taxa de passagem vinda da etapa anterior.</p><div class="hfunnel-scroll"><div class="hfunnel" id="cHFunnel"></div></div></div>
+          </div>
+        </div>
+
+        <h2 class="sec-title">Visão macro</h2>
+        <div class="macro" id="cMacro"></div>
+
+        <h2 class="sec-title">Indicadores por dia</h2>
+        <div class="funnel-charts">
+          <div class="card"><h3>CPM e CTR por dia</h3><p class="hint">CPM (R$, esq.) · CTR (%, dir.)</p><div class="chart-box chart-sm"><canvas id="cCpmCtr"></canvas></div></div>
+          <div class="card"><h3>CPL por dia</h3><p class="hint">Campanha (leads atribuídos) × geral (todos os leads do formulário)</p><div class="chart-box chart-sm"><canvas id="cCpl"></canvas></div></div>
+          <div class="card"><h3>Conversão por dia</h3><p class="hint">Connect (LPV ÷ clique) e conversão de página (lead ÷ LPV)</p><div class="chart-box chart-sm"><canvas id="cConv"></canvas></div></div>
+        </div>
+
+        <h2 class="sec-title">Otimização · Campanha → Conjunto → Anúncio</h2>
+        <p class="note" style="margin-top:-4px">Clique numa linha para filtrar <b>a aba inteira</b>. Ctrl/⌘ = seleção múltipla. Sinal = CPL vs mediana da tabela.</p>
+        <div class="table-chart-pair"><div class="thead-title">Campanhas</div>
+          <div class="tbl-wrap tbl-normal"><table class="dt" id="cTCamp"></table></div>
+          <div class="pair-chart"><div class="pc-title">CPL por campanha, por dia</div><canvas id="cChCamp"></canvas></div></div>
+        <div class="table-chart-pair"><div class="thead-title">Conjuntos</div>
+          <div class="tbl-wrap tbl-normal"><table class="dt" id="cTAdset"></table></div>
+          <div class="pair-chart"><div class="pc-title">CPL por conjunto, por dia</div><canvas id="cChAdset"></canvas></div></div>
+        <div class="table-chart-pair"><div class="thead-title">Anúncios</div>
+          <div class="tbl-wrap tbl-double"><table class="dt" id="cTAd"></table></div>
+          <div class="pair-chart"><div class="pc-title">CPL por anúncio, por dia</div><canvas id="cChAd"></canvas></div></div>
+
+        <h2 class="sec-title">Perfil dos leads (respostas do formulário) <span class="plat-sw" id="cProfSw" style="margin-left:12px;display:inline-flex;vertical-align:middle"></span></h2>
+        <div class="grid prof-grid" id="cProf" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px"></div>
+      </div>
+
       <div class="foot">Atualizado automaticamente a cada ~30 min via GitHub Actions + cron-job.org. Somente leitura das planilhas · só agregados (nenhum nome, e-mail ou telefone é publicado).</div>
     </div>
   </div>
 </div>
 
 <script>document.write('<script src="data.js?t='+Date.now()+'"><\/script>');</script>
-<script src="l23.js?t=20261215b"></script>
+<script src="l23.js?t=20261217a"></script>
 </body>
 </html>

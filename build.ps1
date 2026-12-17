@@ -906,6 +906,130 @@ foreach($f in $FUNNELS){
   $parts.Add(('"'+$f.key+'":'+$j))
   $funMeta.Add(('{"key":"'+$f.key+'","label":"'+$f.label+'"}'))
 }
+# =====================================================================
+#  CARBOON (CBN & GPN) - funil NOVO de captacao (16/12/2026). Aba propria na dash.
+#  Queries: campanhas "CBN & GPN ..." (aba propria se existir; senao 'Geral META'/'Geral GOOGLE' filtradas).
+#  Leads: planilha do formulario Respondi (Mentoria Individual), aba 1 (gid 0). Sem tag e sem email:
+#  dedup por WhatsApp; teste = nome com teste/claude/pixel ou nome com <=2 letras.
+#  UTMs em 2 formatos: por NOME (casa com a query) e por ID do Meta ({{campaign.id}}): ID -> colunas de ID
+#  da query se houver; senao lead pago Meta vai p/ a campanha CBN de maior gasto no dia (conjunto/anuncio = sem rastreio).
+# =====================================================================
+$CBN = [ordered]@{ key='cbn'; label='Carboon (CBN & GPN)'
+  queriesId='17xTn-w1F3gaJqrgrQjPLqZi2Nt4x1-i0_AUhs2hz7Cc'; metaGid='338176568'; googleGid='291074914'
+  tabNames=@('Geral CBN&GPN','Geral CBN & GPN','CBN&GPN','CBN & GPN','CBN&GPN | META','CBN & GPN | META','Geral CBN')
+  campMust='^\s*CBN\s*&\s*GPN'
+  leadsId='1PnHlwNxsudMlEheo0qg9PCun9QWNnB-Xusr8ATBwt7s'; leadsGid='0'
+  dateFrom='2026-12-15'
+}
+function Build-Carboon($cfg){
+  Write-Host ("===== Funil {0} ({1}) =====" -f $cfg.label,$cfg.key)
+  $dataDir = Join-Path $root ("data/"+$cfg.key); New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
+  $must=[string]$cfg.campMust
+  # ---- queries Meta: aba propria (testa nomes) ou Geral META ----
+  $qh=$null; $qd=@(); $qsrc=''
+  foreach($tn in $cfg.tabNames){
+    try { $p=Join-Path $dataDir ('q_'+($tn -replace '[^A-Za-z0-9]','_')+'.csv'); Get-SheetByName $cfg.queriesId $tn $p
+      $t=@(Read-Csv $p); if($t.Count -lt 2){ continue }; $h=$t[0]; $ci=HdrLike $h 'campaign name'; if($ci -lt 0){ continue }
+      $rows=@(CsvRows $t | Where-Object { $_.Count -gt $ci -and (Norm $_[$ci]) -match $must })
+      if($rows.Count -gt 0){ $qh=$h; $qd=$rows; $qsrc="aba '$tn'"; break } } catch { }
+  }
+  if($null -eq $qh){ $p=Join-Path $dataDir 'q_meta.csv'; Get-Sheet $cfg.queriesId $cfg.metaGid $p; $t=@(Read-Csv $p); $qh=$t[0]
+    $ci=HdrLike $qh 'campaign name'; $qd=@(CsvRows $t | Where-Object { $_.Count -gt $ci -and (Norm $_[$ci]) -match $must }); $qsrc="Geral META (gid $($cfg.metaGid))" }
+  Write-Host ("  [cbn] queries Meta de {0}: {1} linha(s) CBN. Colunas: {2}" -f $qsrc,$qd.Count,($qh -join ' | '))
+  $Q_DAY=HdrLike $qh 'day'; if($Q_DAY -lt 0){ $Q_DAY=HdrLike $qh 'date' }
+  $Q_CAMP=HdrLike $qh 'campaign name'; $Q_SET=HdrLike $qh 'ad set name'; if($Q_SET -lt 0){ $Q_SET=HdrLike $qh 'adset name' }; $Q_AD=HdrLike $qh 'ad name'
+  $Q_SPEND=HdrLike $qh 'amount spent'; if($Q_SPEND -lt 0){ $Q_SPEND=HdrLike $qh '*amount spent*' }; if($Q_SPEND -lt 0){ $Q_SPEND=HdrLike $qh 'spend*' }
+  $Q_IMP=HdrLike $qh 'impressions'; $Q_CLK=HdrLike $qh 'link clicks'; if($Q_CLK -lt 0){ $Q_CLK=HdrLike $qh '*link clicks*' }
+  $Q_LPV=HdrLike $qh '*action landing page view*'; if($Q_LPV -lt 0){ $Q_LPV=HdrLike $qh '*landing page view*' }
+  $Q_CID=HdrLike $qh 'campaign id'; $Q_SID=HdrLike $qh 'ad set id'; if($Q_SID -lt 0){ $Q_SID=HdrLike $qh 'adset id' }; $Q_AID=HdrLike $qh 'ad id'
+  # ---- queries Google (se um dia tiver CBN no Google) ----
+  $gd=@(); $G_DAY=-1
+  try { $p=Join-Path $dataDir 'q_google.csv'; Get-Sheet $cfg.queriesId $cfg.googleGid $p; $t=@(Read-Csv $p); $gh=$t[0]
+    $G_DAY=HdrLike $gh 'day'; $G_CAMP=HdrLike $gh 'campaign name'; $G_SET=HdrLike $gh 'ad group name'; $G_AD=HdrLike $gh 'ad name'
+    $G_SPEND=HdrLike $gh '*cost*'; $G_IMP=HdrLike $gh 'impressions'; $G_CLK=HdrLike $gh 'clicks'
+    $gd=@(CsvRows $t | Where-Object { $_.Count -gt $G_CAMP -and (Norm $_[$G_CAMP]) -match $must })
+    Write-Host ("  [cbn] queries Google CBN: {0} linha(s)" -f $gd.Count) } catch { Write-Host "  [cbn] Google indisponivel" }
+  $df=[string]$cfg.dateFrom
+  $qd=@($qd | Where-Object { $_.Count -gt $Q_DAY -and (Norm $_[$Q_DAY]) -ge $df })
+  if($G_DAY -ge 0){ $gd=@($gd | Where-Object { $_.Count -gt $G_DAY -and (Norm $_[$G_DAY]) -ge $df }) }
+  $MS = BuildSets $qd $Q_CAMP $Q_SET $Q_AD
+  $GS = if($gd.Count){ BuildSets $gd $G_CAMP $G_SET $G_AD } else { @{campSet=@();campDe=@{};adDe=@{};campAdToAdset=@{};campAdsetSet=@{};campAdsets=@{}} }
+  # mapa de IDs (se a query tiver colunas de ID)
+  $idC=@{}; $idS=@{}; $idA=@{}
+  foreach($r in $qd){ $c=Norm $r[$Q_CAMP]; $s=Norm (Cell $r $Q_SET); $a=Norm (Cell $r $Q_AD)
+    if($Q_CID -ge 0){ $x=Norm (Cell $r $Q_CID); if($x -ne ''){ $idC[$x]=$c } }
+    if($Q_SID -ge 0){ $x=Norm (Cell $r $Q_SID); if($x -ne ''){ $idS[$x]=@($c,$s) } }
+    if($Q_AID -ge 0){ $x=Norm (Cell $r $Q_AID); if($x -ne ''){ $idA[$x]=@($c,$s,$a) } } }
+  # ---- grain (gasto/impr/cliques/LPV) ----
+  $GR=@{}; $US=[string][char]31; $daySpend=@{}
+  function CG($ch,$d,$c,$s,$a){ $k=$ch+$US+$d+$US+$c+$US+$s+$US+$a
+    if(-not $GR.ContainsKey($k)){ $GR[$k]=[ordered]@{channel=$ch;date=$d;campaign=$c;adset=$s;ad=$a;spend=0.0;impr=0;clicks=0;lpv=0;leads=0;ldc=0} }; return $GR[$k] }
+  foreach($r in $qd){ $d=Norm $r[$Q_DAY]; if($d -notmatch '^\d{4}-\d{2}-\d{2}$'){ continue }
+    $c=Norm $r[$Q_CAMP]; $g=CG 'meta' $d $c (Norm (Cell $r $Q_SET)) (Norm (Cell $r $Q_AD))
+    $sp=(MoneyBR (Cell $r $Q_SPEND))*$TAX; $g.spend+=$sp; $g.impr+=ToInt (Cell $r $Q_IMP); $g.clicks+=ToInt (Cell $r $Q_CLK); $g.lpv+=ToInt (Cell $r $Q_LPV)
+    $dk="$d$US$c"; if(-not $daySpend.ContainsKey($dk)){ $daySpend[$dk]=0.0 }; $daySpend[$dk]+=$sp }
+  foreach($r in $gd){ $d=Norm $r[$G_DAY]; if($d -notmatch '^\d{4}-\d{2}-\d{2}$'){ continue }
+    $g=CG 'google' $d (Norm $r[$G_CAMP]) (Norm (Cell $r $G_SET)) (Norm (Cell $r $G_AD))
+    $g.spend+=MoneyBR (Cell $r $G_SPEND); $g.impr+=ToInt (Cell $r $G_IMP); $g.clicks+=ToInt (Cell $r $G_CLK) }
+  # ---- leads ----
+  $p=Join-Path $dataDir 'leads.csv'; Get-Sheet $cfg.leadsId $cfg.leadsGid $p; $l=@(Read-Csv $p); $lh=$l[0]; $ldr=CsvRows $l
+  $L_NAME=HdrLike $lh '*seu nome*'; $L_WA=HdrLike $lh '*whatsapp*'; $L_DATE=HdrLike $lh 'data'; $L_ST=HdrLike $lh 'status'
+  $L_SRC=HdrLike $lh 'utm_source'; $L_MED=HdrLike $lh 'utm_medium'; $L_CAMP=HdrLike $lh 'utm_campaign'; $L_TERM=HdrLike $lh 'utm_term'; $L_CONT=HdrLike $lh 'utm_content'
+  Write-Host ("  [cbn] leads: {0} linha(s); colunas nome={1} wa={2} data={3} status={4} utm_campaign={5}" -f $ldr.Count,$L_NAME,$L_WA,$L_DATE,$L_ST,$L_CAMP)
+  $PQ=@( @('civil','*estado civil*','Estado civil'), @('nivel','*nivel de investidor*','Nível de investidor'), @('satisf','*satisfeito*','Satisfação com os investimentos'),
+         @('dific','*principal dificuldade*','Principal dificuldade'), @('fin','*situacao financeira*','Situação financeira'),
+         @('inv','*ja tem investido*','Quanto já tem investido'), @('mes','*investir por mes*','Quanto consegue investir/mês'), @('urg','*urgente*','Urgência (1 a 5)') )
+  $qIdx=@(); foreach($q in $PQ){ $qIdx+= (HdrLike $lh $q[1]) }
+  $leg=@(); for($i=0;$i -lt $PQ.Count;$i++){ $leg+= ,(New-Object System.Collections.Generic.List[string]) }
+  $byWa=@{}; $nTest=0; $nOld=0; $kept=New-Object System.Collections.Generic.List[object]
+  foreach($r in $ldr){ if($null -eq $r){ continue }
+    $nm=Norm (Cell $r $L_NAME); $raw=Norm (Cell $r $L_DATE)
+    $d=IsoDate $raw; if($d -eq ''){ $d=LeadDate $raw }; if($d -eq ''){ continue }
+    if($d -lt $df){ $nOld++; continue }
+    if($nm -match '(?i)teste|claude|pixel' -or ($nm -replace '[^\p{L}]','').Length -le 2){ $nTest++; continue }
+    $wa=((Norm (Cell $r $L_WA)) -replace '\D',''); if($wa.Length -gt 11 -and $wa.StartsWith('55')){ $wa=$wa.Substring(2) }
+    $st=Norm (Cell $r $L_ST); $comp= -not ((Deaccent $st) -like '*recuper*')
+    $o=[pscustomobject]@{d=$d;raw=$raw;comp=$comp;r=$r}
+    if($wa -ne ''){ if($byWa.ContainsKey($wa)){ $prev=$byWa[$wa]; if((-not $prev.comp -and $comp) -or ($prev.comp -eq $comp -and $raw -gt $prev.raw)){ $kept.Remove($prev) | Out-Null; $kept.Add($o); $byWa[$wa]=$o }; continue }; $byWa[$wa]=$o }
+    $kept.Add($o) }
+  $leadsDay=@{}; $resp=New-Object System.Collections.Generic.List[object]; $nPaid=0; $nAttr=0; $nId=0; $nComp=0; $srcTot=@{}
+  foreach($o in $kept){ $r=$o.r; $d=$o.d
+    $src=Norm (Cell $r $L_SRC); $med=Norm (Cell $r $L_MED); $camp=Norm (Cell $r $L_CAMP); $term=Norm (Cell $r $L_TERM); $cont=Norm (Cell $r $L_CONT)
+    $paid = ($camp -ne '') -and ((IsPaid $src $med) -or ((Deaccent $src) -match '^(ig|fb|facebook|instagram|an|msg)$') -or ((Deaccent $med) -match 'paid|pago|cpc'))
+    $ch=''; $at=$null
+    if($paid){ $nPaid++
+      $at=Attribute $camp $cont $term $MS; if($null -ne $at){ $ch='meta' } else { $at=Attribute $camp $cont $term $GS; if($null -ne $at){ $ch='google' } }
+      if($null -eq $at -and $camp -match '^\d{6,}$'){ $nId++
+        if($idA.ContainsKey($cont)){ $x=$idA[$cont]; $at=@{camp=$x[0];adset=$x[1];ad=$x[2]} }
+        elseif($idS.ContainsKey($term)){ $x=$idS[$term]; $at=@{camp=$x[0];adset=$x[1];ad=$SENT} }
+        elseif($idC.ContainsKey($camp)){ $at=@{camp=$idC[$camp];adset=$SENT;ad=$SENT} }
+        else { $best=''; $bs=-1.0; foreach($k in $daySpend.Keys){ $pp=$k -split $US; if($pp[0] -eq $d -and $daySpend[$k] -gt $bs){ $bs=$daySpend[$k]; $best=$pp[1] } }
+          if($best -eq '' -and $MS.campSet.Count){ $best=$MS.campSet[0] }
+          if($best -ne ''){ $at=@{camp=$best;adset=$SENT;ad=$SENT} } }
+        if($null -ne $at){ $ch='meta' } } }
+    $kind = if(-not $paid){'org'} elseif($ch -ne ''){'attr'} else {'nattr'}
+    if($ch -ne ''){ $nAttr++; $g=CG $ch $d $at.camp $at.adset $at.ad; $g.leads++; if($o.comp){ $g.ldc++ } }
+    if($o.comp){ $nComp++ }
+    if(-not $leadsDay.ContainsKey($d)){ $leadsDay[$d]=[ordered]@{date=$d;n=0;comp=0;paid=0;attr=0;org=0} }
+    $x=$leadsDay[$d]; $x.n++; if($o.comp){ $x.comp++ }; if($paid){ $x.paid++ } else { $x.org++ }; if($ch -ne ''){ $x.attr++ }
+    $sl = if($src -eq ''){ '(sem UTM)' } else { $src }; Bump $srcTot $sl
+    $row=@($d, $(if($ch -eq 'meta'){'m'}elseif($ch -eq 'google'){'g'}elseif($paid){'p'}else{'o'}), $(if($o.comp){1}else{0}))
+    for($i=0;$i -lt $PQ.Count;$i++){ $v=(Norm (Cell $r $qIdx[$i])) -replace '\s+',' '; if($v -eq ''){ $row+=-1; continue }
+      if($v.Length -gt 90){ $v=$v.Substring(0,87)+'...' }
+      $j=$leg[$i].IndexOf($v); if($j -lt 0){ $leg[$i].Add($v); $j=$leg[$i].Count-1 }; $row+=$j }
+    $resp.Add($row) }
+  $grainArr=@($GR.Values | Sort-Object { $_.date } | ForEach-Object { [pscustomobject]@{channel=$_.channel;date=$_.date;campaign=$_.campaign;adset=$_.adset;ad=$_.ad;spend=[math]::Round($_.spend,2);impr=$_.impr;clicks=$_.clicks;lpv=$_.lpv;leads=$_.leads;ldc=$_.ldc} })
+  $qs=@(); for($i=0;$i -lt $PQ.Count;$i++){ $qs+=[pscustomobject]@{key=$PQ[$i][0];label=$PQ[$i][2];found=($qIdx[$i] -ge 0);opts=@($leg[$i])} }
+  $sp=($grainArr | Measure-Object spend -Sum).Sum
+  $payload=[pscustomobject]@{ label=$cfg.label; dateFrom=$df; querySrc=$qsrc; taxMultiplier=$TAX
+    totals=[pscustomobject]@{ leads=$kept.Count; completas=$nComp; paid=$nPaid; attributed=$nAttr; idUtm=$nId; tests=$nTest; dupes=($ldr.Count-$kept.Count-$nTest-$nOld) }
+    leadsDaily=@($leadsDay.Values | Sort-Object { $_.date } | ForEach-Object { [pscustomobject]$_ })
+    sources=(DistArr $srcTot); questions=$qs; resp=@($resp | ForEach-Object { ,@($_) }); grain=$grainArr }
+  Write-Host ("  [cbn] grain={0} gasto=R$ {1:N2} leads={2} (completas {3}) pagos={4} atribuidos={5} utm-ID={6} testes={7}" -f $grainArr.Count,$sp,$kept.Count,$nComp,$nPaid,$nAttr,$nId,$nTest)
+  return ($payload | ConvertTo-Json -Depth 8 -Compress)
+}
+try { $jc=Build-Carboon $CBN; $parts.Add(('"cbn":'+$jc)); $funMeta.Add('{"key":"cbn","label":"Carboon (CBN & GPN)"}') }
+catch { Write-Host ("AVISO: Carboon falhou: "+$_.Exception.Message+" @ "+$_.InvocationInfo.ScriptLineNumber) }
 $nowIso=(Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
 $nowBR=NowBR
 $utf8=[System.Text.UTF8Encoding]::new($false)

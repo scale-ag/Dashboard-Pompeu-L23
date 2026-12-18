@@ -262,7 +262,7 @@ function multiLine(id,labels,series,opts){
     y:{stacked:series.some(s=>s.stack&&s.axis!=='R'),position:'left',beginAtZero:true,ticks:{color:mut,font:{size:9},precision:(opts.L||{}).fmt==='int'?0:undefined,callback:v=>(FMT[(opts.L||{}).fmt]||numf)(v)},grid:{color:cgrid()}}};
   if(useR) scales.y1={position:'right',beginAtZero:true,max:(opts.R||{}).max,grid:{display:false},ticks:{color:mut,font:{size:9},callback:v=>(FMT[(opts.R||{}).fmt]||numf)(v)}};
   charts[id]=new Chart(el,{data:{labels,datasets},
-    options:baseOpts({plugins:{legend:Object.assign(legendOpts(),{onClick:opts.onLegend||Chart.defaults.plugins.legend.onClick}),tooltip:{callbacks:{label:c=>c.dataset.label+': '+(c.dataset._fmt||numf)(c.raw)}}},
+    options:baseOpts({plugins:{legend:Object.assign(legendOpts(),{onClick:opts.onLegend||Chart.defaults.plugins.legend.onClick}),tooltip:{callbacks:Object.assign({label:c=>c.dataset.label+': '+(c.dataset._fmt||numf)(c.raw)},opts.footer?{footer:opts.footer}:{})}},
       scales})});
 }
 /* CPL por dia, 1 linha por item (top 6 por gasto) — segue a mesma seleção da tabela acima */
@@ -271,7 +271,7 @@ function cplDimChart(id,rows,key,nameFn){
   const spT={}; rows.forEach(r=>{ spT[r[key]]=(spT[r[key]]||0)+r.sp*(r.p==='m'?mf():1); });
   let items=Object.keys(spT).sort((a,b)=>spT[b]-spT[a]);
   const sel={c:STATE.selC,s:STATE.selA,a:STATE.selAd}[key];
-  if(sel&&sel.size) items=items.filter(k=>sel.has(String(k))).concat(items.filter(k=>!sel.has(String(k))));
+  if(sel&&sel.size) items=items.filter(k=>sel.has(String(k)));
   items=items.slice(0,6);
   const days=[...new Set(rows.map(r=>r.d))].sort();
   const K=(c,d)=>c+'|'+d, sp={}, ld={};
@@ -310,9 +310,6 @@ const METRIC_COLS=[
   {key:'ld',label:'Leads',heat:'fat',type:'int',w:72},
   {key:'cpl',label:'CPL',heat:'gasto',type:'brl',w:82},
   {key:'conv',label:'Conv. Página',heat:'fat',type:'pct',w:100,tip:'Meta: leads ÷ LPV · Google: leads ÷ cliques'},
-  {key:'la',label:'Lead A',heat:'fat',type:'int',w:72,tip:'Leads classe A pela pesquisa (idade 40+ e capacidade financeira/renda estável)'},
-  {key:'lb',label:'B',type:'int',w:56},{key:'lc',label:'C',type:'int',w:56},
-  {key:'cpla',label:'CPL A',heat:'gasto',type:'brl',w:92,tip:'Gasto ÷ leads A'},
 ];
 function metricCells(d,skip){ const o={}; METRIC_COLS.forEach(c=>{ if(!skip||skip.indexOf(c.key)<0) o[c.key]=d[c.key]; }); return o; }
 const DAILY_FIRST=['cpl','cpm','conv','ld','gasto'];
@@ -419,8 +416,7 @@ function renderMacro(id,a,d){
       mcard('Leads',intf(d.ld),'<b>'+intf(a.ldG)+'</b> Google · <b>'+intf(a.ldM)+'</b> Meta','t-front'),
       mcard('CPL',brl(d.cpl),'Google <b>'+brl(d.cplG)+'</b> · Meta <b>'+brl(d.cplM)+'</b>','t-front'),
       mcard('Conversão de página',pct1(d.conv),'Google <b>'+pct1(d.convG)+'</b> · Meta <b>'+pct1(d.convM)+'</b>','t-front'),
-      mcard('Leads por dia',intf(nd?d.ld/nd:null),'média do período','t-front'),
-      mcard('Lead A · CPL A',intf(d.la)+' · '+brl0(d.cpla),'<b>'+pct1(d.pa)+'</b> A entre quem respondeu','t-funil')]);
+      mcard('Leads por dia',intf(nd?d.ld/nd:null),'média do período','t-front')]);
 }
 
 /* ---------------- faixa da meta de verba ---------------- */
@@ -454,6 +450,33 @@ function renderGoalStrip(){
         <div class="ws-x">alvo <b>70 / 30</b> · Google ${pct0(S.g.shareQ)} quente · Meta ${pct0(S.m.shareQ)} quente</div></div>
     </div></div>`;
   const b=$('gsGo'); if(b) b.addEventListener('click',()=>setPage('verba'));
+}
+
+
+/* ---------------- cabeçalho: total · Meta · Google (com quente/frio) ---------------- */
+function qfSplit(rows){
+  const G={all:newB(),g:newB(),m:newB(),gq:newB(),gf:newB(),mq:newB(),mf:newB()};
+  rows.forEach(r=>{ add(G.all,r); add(G[r.p],r); add(G[r.p+(r.t==='q'?'q':'f')],r); });
+  const o={}; Object.keys(G).forEach(k=>o[k]=derive(G[k])); return o;
+}
+function renderHeader(id,rows,pw){
+  const el=$(id); if(!el) return;
+  const X=qfSplit(rows), P=pw?qfSplit(scope('').filter(r=>inRange(r.d,pw.from,pw.to))):null;
+  const dl=(k,key)=>P?deltaBadge(X[k][key],P[k][key],key):'';
+  const kpi=(lab,val,delta,cls)=>`<div class="hk ${cls||''}"><div class="hk-l">${lab}</div><div class="hk-v">${val}</div><div class="hk-d">${delta||''}</div></div>`;
+  const tline=(k,icon,name,cls)=>{ const x=X[k]; return `<div class="hq ${cls}"><span class="hq-n">${icon} ${name}</span>
+    <span><em>Invest.</em><b>${brl0(x.gasto)}</b></span><span><em>Leads</em><b>${intf(x.ld)}</b></span><span><em>CPL</em><b>${brl(x.cpl)}</b></span></div>`; };
+  const plat=(k,name,color)=>{ const x=X[k];
+    return `<div class="hp" style="--pc:${color}"><div class="hp-t"><span class="dot" style="background:${color}"></span>${name}<small>${pct1(dv(x.gasto,X.all.gasto))} do investimento</small></div>
+      <div class="hk-row">${kpi('Investimento',brl(x.gasto),dl(k,'gasto'))}${kpi('Leads',intf(x.ld),dl(k,'ld'))}${kpi('CPL',brl(x.cpl),dl(k,'cpl'),'cpl')}</div>
+      ${tline(k+'q','🔥','Quente','hot')}${tline(k+'f','❄️','Frio','cold')}</div>`; };
+  const A=X.all;
+  el.innerHTML=`<div class="hdr">
+    <div class="hp hp-all"><div class="hp-t">Total do período<small>${STATE.tax?'Meta c/ imposto':'Meta sem imposto'} · leads atribuídos às campanhas</small></div>
+      <div class="hk-row">${kpi('Investimento total',brl(A.gasto),dl('all','gasto'),'big')}${kpi('Leads total',intf(A.ld),dl('all','ld'),'big')}${kpi('CPL geral',brl(A.cpl),dl('all','cpl'),'big cpl')}</div>
+      <div class="hq-all"><span class="hot">🔥 Quente <b>${pct0(A.pq)}</b> do investimento · CPL ${brl(A.cplQ)}</span><span class="cold">❄️ Frio <b>${pct0(ok(A.pq)?1-A.pq:null)}</b> · CPL ${brl(A.cplF)}</span></div></div>
+    <div class="hdr-plats">${plat('m','Meta Ads',colM())}${plat('g','Google Ads',colG())}</div>
+  </div>`;
 }
 
 /* ---------------- barra de filtros ativos ---------------- */
@@ -491,8 +514,7 @@ function selDim(dim,key,ctrl){
 function renderFunil(){
   const rows=active(''), a=totals(rows), d=derive(a);
   const pw=prevWindow(), pd=pw?derive(totals(scope('').filter(r=>inRange(r.d,pw.from,pw.to)))):null;
-  renderGoalStrip();
-  renderFunnel('fFunnel',funnelSteps(d,pd));
+  renderHeader('fHeader',rows,pw);
   renderHFunnel('fHFunnel',d);
   renderMacro('fMacro',a,d);
   const dd=daily(rows), L=dd.map(x=>lbl(x.d));
@@ -506,8 +528,6 @@ function renderFunil(){
   multiLine('fConv',L,[{label:'Conv. Google (lead ÷ clique)',data:dv2('convG',4),color:colG(),fmt:'pct'},
     {label:'Conv. Meta (lead ÷ LPV)',data:dv2('convM',4),color:colM(),fmt:'pct'},
     {label:'Conv. geral',data:dv2('conv',4),color:cink(),fmt:'pct'}],{L:{fmt:'pct'}});
-  multiLine('fLeadA',L,[{label:'Lead A',data:dd.map(x=>x.la),color:cvar('--tier-funil'),fmt:'int',bar:true},
-    {label:'CPL A',data:dv2('cpla',2),color:cink(),fmt:'brl',axis:'R'}],{L:{fmt:'int'},R:{fmt:'brl0'}});
 
   renderTable({id:'fDaily',cols:DAILY_COLS,
     rows:dd.slice().reverse().map(x=>{ const e=derive(x); return {k:x.d,sort:{pq:e.pq},cells:Object.assign({date:x.d,wd:weekday(x.d),gG:e.gG,gM:e.gM,gQ:e.gQ,gF:e.gF,pq:qPill(e.pq)},metricCells(e,['meta','share']))}; }),
@@ -915,14 +935,13 @@ function renderPages(){
       mcard('Melhor conversão',best?esc(best.k):'-',best?'<b>'+pct1(best.conv)+'</b> · '+intf(best.a.ld)+' leads · CPL '+brl(best.cpl):'mín. 20 leads','t-front'),
       mcard('Leads pagos',intf(T.ld),'investido <b>'+brl0(T.sp)+'</b>'),
       mcard('Conversão média',pct1(dv(T.ld,T.vis)),'leads ÷ visitas (Meta LPV + Google cliques)'),
-      mcard('CPL médio',brl(dv(T.sp,T.ld)),'Lead A: <b>'+intf(T.la)+'</b>','t-funil')])}</div>
+      mcard('CPL médio',brl(dv(T.sp,T.ld)),'gasto ÷ leads atribuídos','t-funil')])}</div>
     <div class="banner-info"><b>Conversão de página</b> = leads ÷ visitas (Meta: leads ÷ LPV · Google: leads ÷ cliques). A página de cada anúncio é descoberta pelos leads (página mais comum do anúncio → conjunto → campanha). Medalhas = top 3 em conversão com pelo menos 20 leads. <b>Clique numa linha</b> para isolar a página no gráfico.</div>
     <div class="panel"><div class="tbl-wrap tbl-double"><table class="dt" id="pTable"></table></div></div>
     <div class="metric-sw" id="pMetric"></div>
     <div class="card"><h3 id="pChartT"></h3><p class="hint">Top 8 páginas por leads no período${STATE.pgSel?' · isolando <b>'+esc(STATE.pgSel)+'</b>':''}</p><div class="chart-box tall"><canvas id="pChart"></canvas></div></div>`;
   renderTable({id:'pTable',cols:[{key:'dim',label:'Página',type:'dim',w:300},{key:'conv',label:'Conversão',type:'pct1',heat:'fat',w:96},{key:'ld',label:'Leads',type:'int',heat:'fat',w:80},
-      {key:'vis',label:'Visitas',type:'int',w:90},{key:'sp',label:'Gasto',type:'brl',heat:'gasto',w:110},{key:'cpl',label:'CPL',type:'brl',heat:'gasto',w:90},{key:'la',label:'Lead A',type:'int',w:72},
-      {key:'cpla',label:'CPL A',type:'brl',w:96},{key:'share',label:'% dos leads',type:'pct1',w:92}],
+      {key:'vis',label:'Visitas',type:'int',w:90},{key:'sp',label:'Gasto',type:'brl',heat:'gasto',w:110},{key:'cpl',label:'CPL',type:'brl',heat:'gasto',w:90},{key:'share',label:'% dos leads',type:'pct1',w:92}],
     rows:ents.map(e=>({k:e.k,sort:{dim:e.k},cells:{dim:(medal[e.k]?medal[e.k]+' ':'')+e.k,conv:e.conv,ld:e.a.ld,vis:e.a.vis,sp:e.a.sp,cpl:e.cpl,la:e.a.la,cpla:dv(e.a.sp,e.a.la),share:dv(e.a.ld,T.ld)}}))
       .sort((x,y)=>y.cells.ld-x.cells.ld),
     total:{dim:null,conv:dv(T.ld,T.vis),ld:T.ld,vis:T.vis,sp:T.sp,cpl:dv(T.sp,T.ld),la:T.la,cpla:dv(T.sp,T.la),share:1},
@@ -962,7 +981,8 @@ function renderGrupos(){
   const lab=rows.map(r=>lbl(r.date));
   multiLine('gChart',lab,[{label:'Leads',data:rows.map(r=>+r.leads||0),color:cvar('--accent-blue'),fmt:'int',bar:true},
     {label:'Entraram no grupo',data:rows.map(r=>+r.groupIn||0),color:cvar('--good'),fmt:'int'},
-    {label:'Saíram',data:rows.map(r=>+r.groupOut||0),color:cvar('--bad'),fmt:'int'}],{L:{fmt:'int'}});
+    {label:'Saíram',data:rows.map(r=>+r.groupOut||0),color:cvar('--bad'),fmt:'int'}],{L:{fmt:'int'},
+    footer:items=>{ const r=rows[items[0].dataIndex]; const l=+r.leads||0, gi=+r.groupIn||0; return 'Taxa de entrada: '+(l?pct1(gi/l):'-')+' ('+intf(gi)+' de '+intf(l)+' leads)'; }});
   multiLine('gSurv',lab,[{label:'Respostas',data:rows.map(r=>+r.survey||0),color:cvar('--tier-funil'),fmt:'int',bar:true},
     {label:'Taxa de resposta',data:rows.map(r=>r.leads?+((+r.survey||0)/r.leads).toFixed(4):null),color:cink(),fmt:'pct1',axis:'R'}],{L:{fmt:'int'},R:{fmt:'pct1'}});
   renderTable({id:'gTable',cols:[{key:'date',label:'Data',type:'date'},{key:'wd',label:'Dia',type:'dim',w:52},{key:'leads',label:'Leads',type:'int',heat:'fat',w:84},

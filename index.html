@@ -8,7 +8,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <link rel="stylesheet" href="hm.css?t=20261215a">
 <link rel="stylesheet" href="funil.css?t=20261215a">
-<link rel="stylesheet" href="l23.css?t=20261218a">
+<link rel="stylesheet" href="l23.css?t=20261218b">
 </head>
 <body>
 <input type="checkbox" id="navToggle">
@@ -71,12 +71,9 @@
 
       <!-- ===================== FUNIL & OTIMIZAÇÃO ===================== -->
       <div class="page hm active" id="page-funil">
-        <div id="goalStrip"></div>
-        <h2 class="sec-title">Funil &amp; combinação diária</h2>
-        <div class="grid funnel-grid">
-          <div class="card"><div class="funnel" id="fFunnel"></div>
-            <p class="note"><b>Captação SIP-L23</b>, Google + Meta (campanhas SIP-L23 e SIP-L22 religadas, desde 01/12). Meta com imposto ×1,1385 (toggle no topo). <b>Visitas</b> = Meta LPV + Google cliques. <b>Leads</b> = leads pagos atribuídos à campanha pela UTM. Variação vs período anterior de mesmo tamanho.</p>
-          </div>
+        <div id="fHeader"></div>
+        <h2 class="sec-title">Combinação diária</h2>
+        <div class="grid">
           <div class="panel">
             <div class="panel-chart"><h3>Combinação diária</h3><p class="hint">Leads (barras: Google + Meta) · Gasto (vermelha) · CPL (eixo próprio).</p><div class="chart-box"><canvas id="fCombo"></canvas></div></div>
             <div class="tbl-wrap tbl-normal"><table class="dt" id="fDaily"></table></div>
@@ -102,7 +99,6 @@
           <div class="card"><h3>CPM e CTR por dia</h3><p class="hint">CPM (R$, esq.) · CTR (%, dir.)</p><div class="chart-box chart-sm"><canvas id="fCpmCtr"></canvas></div></div>
           <div class="card"><h3>CPL por dia · Google × Meta</h3><p class="hint">Custo por lead de cada plataforma</p><div class="chart-box chart-sm"><canvas id="fCplPlat"></canvas></div></div>
           <div class="card"><h3>Conversão de página por dia</h3><p class="hint">Google = lead ÷ clique · Meta = lead ÷ LPV</p><div class="chart-box chart-sm"><canvas id="fConv"></canvas></div></div>
-          <div class="card"><h3>Lead A e CPL A por dia</h3><p class="hint">Leads A atribuídos (barras) · custo por lead A (linha)</p><div class="chart-box chart-sm"><canvas id="fLeadA"></canvas></div></div>
         </div>
 
         <h2 class="sec-title">Otimização · Campanha → Conjunto → Anúncio</h2>
@@ -177,6 +173,6 @@
 </div>
 
 <script>document.write('<script src="data.js?t='+Date.now()+'"><\/script>');</script>
-<script src="l23.js?t=20261218a"></script>
+<script src="l23.js?t=20261218b"></script>
 </body>
 </html>

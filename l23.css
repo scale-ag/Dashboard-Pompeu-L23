@@ -156,3 +156,5 @@ body.no-period #periodPicker{opacity:.45; pointer-events:none}
 /* topbar com 2 grupos de filtro: quebra em telas < 1800px */
 @media (max-width:1800px){ .topbar{flex-wrap:wrap} .topbar .updated{display:none} }
 .tax-toggle .toggle-label{white-space:nowrap}
+/* 18/12: nome inteiro de campanha/conjunto/anúncio nas tabelas (quebra linha em vez de cortar com "…") */
+#page-funil table.dt td.dim,#page-cbn table.dt td.dim{white-space:normal; overflow-wrap:anywhere; word-break:break-word; text-overflow:clip; line-height:1.3}

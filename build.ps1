@@ -571,6 +571,8 @@ function Build-Funnel($cfg){
   $adsetPageVotes=@{}; $campPageVotes=@{}  # fallback: canal|camp|adset e canal|camp -> {page: contagem}
   $tagMust = if($cfg.Contains('tagMust') -and $cfg.tagMust){ [string]$cfg.tagMust } else { '' }; $nForeign=0
   $segOn = [bool]($cfg.Contains('segGoals') -and $cfg.segGoals); $segDay=@{}   # leads/dia por segmento (so funis c/ segGoals)
+  # diagnostico (19/12): leads PAGOS dos ultimos 2 dias sem campanha casada, e leads de outra tag -> log do Actions (so nomes de campanha)
+  $dbgFrom=(Get-Date).ToUniversalTime().AddHours(-3).AddDays(-1).ToString('yyyy-MM-dd'); $dbgUnattr=@{}; $dbgForeign=@{}
   if($leadsOk){ foreach($r in $ld){
     if($null -eq $r -or $r.Count -le $L_UCAMP){ continue }
     $mail=Norm $r[$L_MAIL]
@@ -580,7 +582,8 @@ function Build-Funnel($cfg){
     if($mail -eq ''){ continue }
     if(IsTest $mail $src $med){ $nTest++; continue }
     # lead de OUTRO funil gravado nesta planilha (tag fora da familia) -> ignora (nao vira turma nem lead)
-    if($tagMust -ne '' -and $tag -ne '' -and $tag -notmatch $tagMust){ $nForeign++; continue }
+    if($tagMust -ne '' -and $tag -ne '' -and $tag -notmatch $tagMust){ $nForeign++
+      $fd=LeadDate $r[$L_DATE]; if($fd -ge $dbgFrom){ Bump $dbgForeign ($tag+' | '+$camp) }; continue }
     $d=LeadDate $r[$L_DATE]; if($d -eq '' -and $L_CREATED -ge 0){ $d=IsoDate $r[$L_CREATED] }; if($d -eq ''){ $d='sem-data' }
     $paid = IsPaid $src $med
     $chan = Channel $src $camp
@@ -589,6 +592,7 @@ function Build-Funnel($cfg){
     # atribuicao por CANAL: casa 1o com Meta, senao com Google, senao organico/sem rastreio
     $plat=''; $at=Attribute $camp $cont $term $MS
     if($null -ne $at){ $plat='meta' } else { $at=Attribute $camp $cont $term $GS; if($null -ne $at){ $plat='google' } }
+    if($plat -eq '' -and $paid -and $d -ge $dbgFrom -and $d -ne 'sem-data'){ Bump $dbgUnattr ($src+' | '+$camp) }
     if($plat -ne ''){
       $cName=$at.camp; $sName=$at.adset; $aName=$at.ad
       if($d -ne 'sem-data'){ $o=GetDay $plat $d; $o.leads++; FaseAdd $o $tag 'leads' }
@@ -891,6 +895,8 @@ function Build-Funnel($cfg){
   Write-Host ("  grain={0} leadsReais={1} pago={2} org={3} atrib={4} A/B/C={5}/{6}/{7} de {8}resp testes={9}  gasto=R$ {10}" -f `
     $grainArr.Count,$tot.leads,$tot.paid,$tot.organic,$tot.attributed,$totA,$totB,$totC,$qLeadsResp,$tot.tests,($tot.spend.ToString('N2',$BR)))
   if($nForeign -gt 0){ Write-Host ("  ignorados {0} leads de OUTRO funil (tag fora de {1})" -f $nForeign,$tagMust) }
+  foreach($e in ($dbgUnattr.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 15)){ Write-Host ("  [diag] pago sem campanha casada desde {0}: {1}x  {2}" -f $dbgFrom,$e.Value,$e.Key) }
+  foreach($e in ($dbgForeign.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 10)){ Write-Host ("  [diag] outra tag desde {0}: {1}x  {2}" -f $dbgFrom,$e.Value,$e.Key) }
   Write-Host ("  META:  gasto=R$ {0}  leads={1} A={2}/B={3}/C={4}  |  GOOGLE: gasto=R$ {5}  leads={6} A={7}/B={8}/C={9}  |  leadsOk={10}" -f `
     ($byChannel[0].spend.ToString('N2',$BR)),$byChannel[0].leads,$byChannel[0].la,$byChannel[0].lb,$byChannel[0].lc,($byChannel[1].spend.ToString('N2',$BR)),$byChannel[1].leads,$byChannel[1].la,$byChannel[1].lb,$byChannel[1].lc,$leadsOk)
   return $json

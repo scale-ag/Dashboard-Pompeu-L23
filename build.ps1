@@ -292,10 +292,25 @@ function FallbackAdset($campDe,$termDe,$S){
   if($hit.Count -eq 1){ return $S.campAdsets[$campDe][$hit[0]] }
   return ''
 }
+# campanha RENOMEADA (19/12: "... | BID CAP| MIX PUBLICOS | ..." virou "... | BID CAP| ALL QUENTE | ..." no Meta, mas o
+# utm_campaign dos leads ficou o antigo): casa com a UNICA campanha do canal com a mesma qtd de blocos "|" e no maximo
+# 1 bloco diferente (e com 6+ blocos, p/ nao casar nomes curtos). Ambiguo/nenhum = ''. Cache por canal.
+$FUZZY=@{}
+function FuzzyCamp($v,$S){
+  $key=[string]$S.GetHashCode()+[char]31+$v; if($FUZZY.ContainsKey($key)){ return $FUZZY[$key] }
+  $vb=@((Deaccent $v) -split '\|' | ForEach-Object { (($_ -replace '\+',' ') -replace '\s+',' ').Trim() }); $hit=@()
+  if($vb.Count -ge 6){ foreach($c in $S.campSet){ $cb=@((Deaccent $c) -split '\|' | ForEach-Object { (($_ -replace '\+',' ') -replace '\s+',' ').Trim() }); if($cb.Count -ne $vb.Count){ continue }
+    $diff=0; for($i=0; $i -lt $vb.Count; $i++){ if($vb[$i] -ne $cb[$i]){ $diff++; if($diff -gt 1){ break } } }
+    if($diff -le 1){ $hit+=$c } } }
+  $r = if($hit.Count -eq 1){ $hit[0] } else { '' }
+  if($r -ne ''){ Write-Host ("  [fuzzy] utm_campaign '{0}' -> campanha '{1}'" -f $v,$r) }
+  $FUZZY[$key]=$r; return $r
+}
 # atribui um lead a um canal: casa utm_campaign -> campanha do canal; utm_content -> anuncio; conjunto/adgroup derivado
 function Attribute($camp,$cont,$term,$S){
   $v=Norm $camp; $cName=''
   if($v -ne ''){ if($S.campSet -contains $v){ $cName=$v } else { $dd=Deaccent $v; if($S.campDe.ContainsKey($dd)){ $cName=$S.campDe[$dd] } } }
+  if($cName -eq '' -and $v -ne '' -and $v.Contains('|')){ $cName=FuzzyCamp $v $S }   # campanha RENOMEADA depois do clique (19/12)
   if($cName -eq ''){ return $null }   # nao e desse canal
   $c2=Norm $cont; $aName=$SENT; $sName=$SENT
   if($c2 -ne ''){ $add=Deaccent $c2; $aRaw= if($S.adDe.ContainsKey($add)){$S.adDe[$add]}else{''}

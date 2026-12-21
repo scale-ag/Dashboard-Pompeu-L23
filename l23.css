@@ -191,3 +191,4 @@ body.no-period #periodPicker{opacity:.45; pointer-events:none}
 .float-scroll{position:fixed; bottom:0; height:16px; overflow-x:auto; overflow-y:hidden; z-index:60; background:var(--surface); border-top:1px solid var(--border); box-shadow:0 -4px 12px rgba(0,0,0,.25)}
 .float-scroll>div{height:1px}
 .float-scroll::-webkit-scrollbar{height:12px} .float-scroll::-webkit-scrollbar-thumb{background:var(--muted); border-radius:6px}
+.hm .cpl-star{color:#FACC15; font-size:10px; margin-left:3px; vertical-align:1px}

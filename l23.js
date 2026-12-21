@@ -180,12 +180,12 @@ function renderTable(cfg){
       if(c.heat==='cpl5') bg=`background:${heat(v,0,0,'cpl5')}`;
       else if(c.heat&&ext[c.key]) bg=`background:${heat(v,ext[c.key][0],ext[c.key][1],c.heat)}`;
       const t=c.type==='dim'?` title="${esc(r.tip&&r.tip[c.key]||v)}"`:'';
-      return `<td class="${c.type==='dim'?'dim':''}${c.type==='html'?' tg':''}" style="${bg}"${t}>${fmtCell(c.type,v)}</td>`; }).join('');
+      return `<td class="${c.type==='dim'?'dim':''}${c.type==='html'?' tg':''}" style="${bg}"${t}>${fmtCell(c.type,v)}${starOf(c,v)}</td>`; }).join('');
     return `<tr class="${sel?'sel':''}${r.cls?' '+r.cls:''}" data-k="${encodeURIComponent(r.k)}">${tds}</tr>`;
   }).join(''):`<tr><td class="dim" colspan="${cfg.cols.length}" style="color:var(--muted)">Sem dados no período/filtro.</td></tr>`)+'</tbody>';
   let tfoot='';
   if(cfg.total) tfoot='<tfoot><tr>'+cfg.cols.map((c,i)=>{ const v=cfg.total[c.key];
-    return `<td class="${c.type==='dim'?'dim':''}">${i===0&&v==null?'Total Geral':fmtCell(c.type,v)}</td>`; }).join('')+'</tr></tfoot>';
+    return `<td class="${c.type==='dim'?'dim':''}">${i===0&&v==null?'Total Geral':fmtCell(c.type,v)+starOf(c,v)}</td>`; }).join('')+'</tr></tfoot>';
   table.style.width=totalW+'px';
   table.innerHTML=colgroup+thead+tbody+tfoot;
   const cols=table.querySelector('colgroup').children;
@@ -210,11 +210,13 @@ function renderTable(cfg){
   else table.classList.add('nosel');
 }
 const HEAT_HUE={gasto:'--heat-gasto',fat:'--heat-fat',roas:'--heat-roas'};
-const CPL_IDEAL=5;
+const CPL_IDEAL=5, CPL_MB=4.5, CPL_EXC=4;
+const starOf=(c,v)=>c.heat==='cpl5'&&ok(v)&&Math.round(v*100)/100<=CPL_EXC?' <span class="cpl-star" title="CPL excelente (até R$ 4)">★</span>':'';
 function heat(v,lo,hi,kind){
-  if(kind==='cpl5'){ if(!ok(v)) return 'transparent';
-    const good=v<=CPL_IDEAL, t=good?Math.min(1,(CPL_IDEAL-v)/(CPL_IDEAL*0.4)):Math.min(1,(v-CPL_IDEAL)/CPL_IDEAL), c=hx2rgb(cvar(good?'--heat-fat':'--heat-gasto'));
-    return `rgba(${c[0]},${c[1]},${c[2]},${(0.10+0.5*t).toFixed(3)})`; }
+  if(kind==='cpl5'){ if(!ok(v)) return 'transparent'; v=Math.round(v*100)/100;   /* compara pelo valor exibido (centavos) */
+    /* régua do CPL (21/12): ≤ R$ 5 bom (verde fraco) · ≤ R$ 4,50 muito bom (verde médio) · ≤ R$ 4 excelente (verde forte + ★) · acima de R$ 5 vermelho, cheio em R$ 10 */
+    if(v<=CPL_IDEAL){ const a=v<=CPL_EXC?0.62:(v<=CPL_MB?0.40:0.20), c=hx2rgb(cvar('--heat-fat')); return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
+    const t=Math.min(1,(v-CPL_IDEAL)/CPL_IDEAL), c=hx2rgb(cvar('--heat-gasto')); return `rgba(${c[0]},${c[1]},${c[2]},${(0.10+0.5*t).toFixed(3)})`; }
   if(!ok(v)||hi===lo||!HEAT_HUE[kind]) return 'transparent';
   const t=Math.max(0,Math.min(1,(v-lo)/(hi-lo))), c=hx2rgb(cvar(HEAT_HUE[kind]));
   return `rgba(${c[0]},${c[1]},${c[2]},${(0.06+0.5*t).toFixed(3)})`;
@@ -313,7 +315,7 @@ const METRIC_COLS=[
   {key:'cr',label:'Connect',heat:'fat',type:'pct',w:80,tip:'LPV ÷ cliques (só Meta)'},
   {key:'cpv',label:'Custo/Visita',heat:'gasto',type:'brl',w:96},
   {key:'ld',label:'Leads',heat:'fat',type:'int',w:72},
-  {key:'cpl',label:'CPL',heat:'cpl5',type:'brl',w:82,tip:'Mapa de calor pelo CPL ideal de R$ 5: verde abaixo, vermelho acima (R$ 10 ou mais = vermelho cheio)'},
+  {key:'cpl',label:'CPL',heat:'cpl5',type:'brl',w:82,tip:'Até R$ 5 bom · até R$ 4,50 muito bom · até R$ 4 excelente (★) · acima de R$ 5 vermelho (R$ 10+ = vermelho cheio)'},
   {key:'conv',label:'Conv. Página',heat:'fat',type:'pct',w:100,tip:'Meta: leads ÷ LPV · Google: leads ÷ cliques'},
 ];
 /* 21/12: Leads e CPL logo depois do Gasto nas tabelas de campanha/conjunto/anúncio */

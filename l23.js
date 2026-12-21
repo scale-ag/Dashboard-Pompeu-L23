@@ -316,6 +316,9 @@ const METRIC_COLS=[
   {key:'cpl',label:'CPL',heat:'cpl5',type:'brl',w:82,tip:'Mapa de calor pelo CPL ideal de R$ 5: verde abaixo, vermelho acima (R$ 10 ou mais = vermelho cheio)'},
   {key:'conv',label:'Conv. Página',heat:'fat',type:'pct',w:100,tip:'Meta: leads ÷ LPV · Google: leads ÷ cliques'},
 ];
+/* 21/12: Leads e CPL logo depois do Gasto nas tabelas de campanha/conjunto/anúncio */
+(function(){ const mv=['ld','cpl'].map(k=>METRIC_COLS.find(c=>c.key===k)); mv.forEach(c=>METRIC_COLS.splice(METRIC_COLS.indexOf(c),1));
+  METRIC_COLS.splice(METRIC_COLS.findIndex(c=>c.key==='gasto')+1,0,...mv); })();
 function metricCells(d,skip){ const o={}; METRIC_COLS.forEach(c=>{ if(!skip||skip.indexOf(c.key)<0) o[c.key]=d[c.key]; }); return o; }
 const DAILY_FIRST=['cpl','cpm','conv','ld','gasto'];
 const DAILY_COLS=[{key:'date',label:'Data',type:'date'},{key:'wd',label:'Dia',type:'dim',w:52}]

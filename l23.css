@@ -186,3 +186,5 @@ body.no-period #periodPicker{opacity:.45; pointer-events:none}
 .hm .quick-range{display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:10px 15px; border-top:1px solid var(--border)}
 .hm .quick-range .qr-l{font-size:11.5px; color:var(--muted); font-weight:600; margin-right:4px}
 .hm .quick-range .chip.active{background:var(--accent-blue); border-color:var(--accent-blue); color:#fff}
+/* 21/12: tabela de campanhas cresce com a qtd de campanhas (sem rolagem vertical) */
+.hm .tbl-full{max-height:none}

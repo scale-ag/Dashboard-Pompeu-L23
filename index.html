@@ -8,7 +8,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <link rel="stylesheet" href="hm.css?t=20261215a">
 <link rel="stylesheet" href="funil.css?t=20261215a">
-<link rel="stylesheet" href="l23.css?t=20261221a">
+<link rel="stylesheet" href="l23.css?t=20261221b">
 </head>
 <body>
 <input type="checkbox" id="navToggle">
@@ -106,7 +106,7 @@
         <p class="note" style="margin-top:-4px">Clique numa linha para filtrar <b>a aba inteira</b> (funil, gráficos, tabela diária e as outras tabelas). Ctrl/⌘ = seleção múltipla. Clique de novo para limpar. Colunas ordenáveis e redimensionáveis.</p>
         <div class="table-chart-pair">
           <div class="thead-title">Campanhas</div>
-          <div class="tbl-wrap tbl-normal"><table class="dt" id="tCamp"></table></div>
+          <div class="tbl-wrap tbl-full"><table class="dt" id="tCamp"></table></div>
           <div class="pair-chart"><div class="pc-title">CPL por campanha, por dia</div><canvas id="chCamp"></canvas></div>
         </div>
         <div class="table-chart-pair">
@@ -156,7 +156,7 @@
         <h2 class="sec-title">Otimização · Campanha → Conjunto → Anúncio</h2>
         <p class="note" style="margin-top:-4px">Clique numa linha para filtrar <b>a aba inteira</b>. Ctrl/⌘ = seleção múltipla. Sinal = CPL vs mediana da tabela.</p>
         <div class="table-chart-pair"><div class="thead-title">Campanhas</div>
-          <div class="tbl-wrap tbl-normal"><table class="dt" id="cTCamp"></table></div>
+          <div class="tbl-wrap tbl-full"><table class="dt" id="cTCamp"></table></div>
           <div class="pair-chart"><div class="pc-title">CPL por campanha, por dia</div><canvas id="cChCamp"></canvas></div></div>
         <div class="table-chart-pair"><div class="thead-title">Conjuntos</div>
           <div class="tbl-wrap tbl-normal"><table class="dt" id="cTAdset"></table></div>
@@ -175,6 +175,6 @@
 </div>
 
 <script>document.write('<script src="data.js?t='+Date.now()+'"><\/script>');</script>
-<script src="l23.js?t=20261221a"></script>
+<script src="l23.js?t=20261221b"></script>
 </body>
 </html>

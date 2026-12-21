@@ -167,7 +167,7 @@ function renderTable(cfg){
         va=norm(va); vb=norm(vb); return ss.dir==='asc'?(va<vb?-1:va>vb?1:0):(va>vb?-1:va<vb?1:0); }
       va=ok(va)?va:-Infinity; vb=ok(vb)?vb:-Infinity; return ss.dir==='asc'?va-vb:vb-va; }); }
   const ext={};
-  cfg.cols.forEach(c=>{ if(c.heat){ const vs=rows.map(r=>r.cells[c.key]).filter(ok); ext[c.key]=vs.length?[Math.min(...vs),Math.max(...vs)]:null; }});
+  cfg.cols.forEach(c=>{ if(c.heat&&c.heat!=='cpl5'){ const vs=rows.map(r=>r.cells[c.key]).filter(ok); ext[c.key]=vs.length?[Math.min(...vs),Math.max(...vs)]:null; }});
   const widths=cfg.cols.map(c=>colWidth(cfg,c)), totalW=widths.reduce((a,b)=>a+b,0);
   const colgroup='<colgroup>'+cfg.cols.map((c,i)=>`<col style="width:${widths[i]}px">`).join('')+'</colgroup>';
   const thead='<thead><tr>'+cfg.cols.map((c,i)=>{
@@ -177,7 +177,8 @@ function renderTable(cfg){
   const tbody='<tbody>'+(rows.length?rows.map(r=>{
     const sel=cfg.selSet&&cfg.selSet.has(r.k);
     const tds=cfg.cols.map(c=>{ const v=r.cells[c.key]; let bg='';
-      if(c.heat&&ext[c.key]) bg=`background:${heat(v,ext[c.key][0],ext[c.key][1],c.heat)}`;
+      if(c.heat==='cpl5') bg=`background:${heat(v,0,0,'cpl5')}`;
+      else if(c.heat&&ext[c.key]) bg=`background:${heat(v,ext[c.key][0],ext[c.key][1],c.heat)}`;
       const t=c.type==='dim'?` title="${esc(r.tip&&r.tip[c.key]||v)}"`:'';
       return `<td class="${c.type==='dim'?'dim':''}${c.type==='html'?' tg':''}" style="${bg}"${t}>${fmtCell(c.type,v)}</td>`; }).join('');
     return `<tr class="${sel?'sel':''}${r.cls?' '+r.cls:''}" data-k="${encodeURIComponent(r.k)}">${tds}</tr>`;
@@ -209,7 +210,11 @@ function renderTable(cfg){
   else table.classList.add('nosel');
 }
 const HEAT_HUE={gasto:'--heat-gasto',fat:'--heat-fat',roas:'--heat-roas'};
+const CPL_IDEAL=5;
 function heat(v,lo,hi,kind){
+  if(kind==='cpl5'){ if(!ok(v)) return 'transparent';
+    const good=v<=CPL_IDEAL, t=good?Math.min(1,(CPL_IDEAL-v)/(CPL_IDEAL*0.4)):Math.min(1,(v-CPL_IDEAL)/CPL_IDEAL), c=hx2rgb(cvar(good?'--heat-fat':'--heat-gasto'));
+    return `rgba(${c[0]},${c[1]},${c[2]},${(0.10+0.5*t).toFixed(3)})`; }
   if(!ok(v)||hi===lo||!HEAT_HUE[kind]) return 'transparent';
   const t=Math.max(0,Math.min(1,(v-lo)/(hi-lo))), c=hx2rgb(cvar(HEAT_HUE[kind]));
   return `rgba(${c[0]},${c[1]},${c[2]},${(0.06+0.5*t).toFixed(3)})`;
@@ -308,7 +313,7 @@ const METRIC_COLS=[
   {key:'cr',label:'Connect',heat:'fat',type:'pct',w:80,tip:'LPV ÷ cliques (só Meta)'},
   {key:'cpv',label:'Custo/Visita',heat:'gasto',type:'brl',w:96},
   {key:'ld',label:'Leads',heat:'fat',type:'int',w:72},
-  {key:'cpl',label:'CPL',heat:'gasto',type:'brl',w:82},
+  {key:'cpl',label:'CPL',heat:'cpl5',type:'brl',w:82,tip:'Mapa de calor pelo CPL ideal de R$ 5: verde abaixo, vermelho acima (R$ 10 ou mais = vermelho cheio)'},
   {key:'conv',label:'Conv. Página',heat:'fat',type:'pct',w:100,tip:'Meta: leads ÷ LPV · Google: leads ÷ cliques'},
 ];
 function metricCells(d,skip){ const o={}; METRIC_COLS.forEach(c=>{ if(!skip||skip.indexOf(c.key)<0) o[c.key]=d[c.key]; }); return o; }
@@ -1063,9 +1068,10 @@ function renderSwitches(){
    Dados: SIP.data.cbn (build.ps1 → Build-Carboon). Gasto = campanhas
    "CBN & GPN" das queries; leads = formulário Respondi (Mentoria Individual).
 ===================================================================== */
-const CBN_COLS=METRIC_COLS.filter(c=>['meta','la','lb','lc','cpla'].indexOf(c.key)<0);
+const cbnCol=c=>c&&c.heat==='cpl5'?Object.assign({},c,{heat:'gasto',tip:null}):c;   /* Carboon: CPL bem diferente do L23 -> heatmap normal */
+const CBN_COLS=METRIC_COLS.filter(c=>['meta','la','lb','lc','cpla'].indexOf(c.key)<0).map(cbnCol);
 const CBN_DAILY=[{key:'date',label:'Data',type:'date'},{key:'wd',label:'Dia',type:'dim',w:52}]
-  .concat(['cpl','cpm','conv','ld','gasto'].map(k=>METRIC_COLS.find(c=>c.key===k)))
+  .concat(['cpl','cpm','conv','ld','gasto'].map(k=>cbnCol(METRIC_COLS.find(c=>c.key===k))))
   .concat([{key:'lf',label:'Leads formulário',heat:'fat',type:'int',w:110,tip:'Todos os leads do formulário no dia (pagos + orgânicos/sem UTM), já sem testes e duplicados'},
     {key:'cplf',label:'CPL geral',heat:'gasto',type:'brl',w:92,tip:'Gasto ÷ todos os leads do formulário'}])
   .concat(METRIC_COLS.filter(c=>['im','ctr','ck','cpc','vis','cr','cpv'].indexOf(c.key)>=0));

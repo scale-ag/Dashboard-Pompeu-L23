@@ -1187,10 +1187,34 @@ function renderQuick(){
     el.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{ applyPreset(b.dataset.q); renderAll(); }));
   });
 }
+/* barra de rolagem horizontal FIXA no rodapé da tela p/ tabelas altas (.tbl-full), enquanto a tabela estiver à vista */
+const FS={bar:null,inner:null,wrap:null,lock:false};
+function floatScrollInit(){
+  if(FS.bar) return;
+  FS.bar=document.createElement('div'); FS.bar.className='float-scroll'; FS.bar.hidden=true;
+  FS.inner=document.createElement('div'); FS.bar.appendChild(FS.inner); document.body.appendChild(FS.bar);
+  FS.bar.addEventListener('scroll',()=>{ if(FS.lock){ FS.lock=false; return; } if(FS.wrap){ FS.lock=true; FS.wrap.scrollLeft=FS.bar.scrollLeft; } });
+  const upd=()=>floatScrollUpdate();
+  window.addEventListener('scroll',upd,{passive:true}); window.addEventListener('resize',upd);
+}
+function floatScrollUpdate(){
+  if(!FS.bar) return; const vh=window.innerHeight; let pick=null;
+  document.querySelectorAll('.page.active .tbl-full').forEach(w=>{
+    if(!w.dataset.fs){ w.dataset.fs='1'; w.addEventListener('scroll',()=>{ if(FS.wrap===w){ if(FS.lock){ FS.lock=false; return; } FS.lock=true; FS.bar.scrollLeft=w.scrollLeft; } }); }
+    if(pick||w.scrollWidth<=w.clientWidth+2) return;
+    const r=w.getBoundingClientRect(); if(r.top<vh-40&&r.bottom>vh) pick=w;   /* topo visível e fim da tabela abaixo da tela */
+  });
+  FS.wrap=pick;
+  if(!pick){ FS.bar.hidden=true; return; }
+  const r=pick.getBoundingClientRect();
+  FS.bar.hidden=false; FS.bar.style.left=r.left+'px'; FS.bar.style.width=r.width+'px';
+  FS.inner.style.width=pick.scrollWidth+'px'; if(Math.abs(FS.bar.scrollLeft-pick.scrollLeft)>1){ FS.lock=true; FS.bar.scrollLeft=pick.scrollLeft; }
+}
 function renderAll(){
+  floatScrollInit();
   renderQuick();
   renderFilterBar();
-  try{ RENDER[STATE.page](); }
+  try{ RENDER[STATE.page](); setTimeout(floatScrollUpdate,50); }
   catch(e){ console.error(e); const pg=$('page-'+STATE.page); if(pg) pg.insertAdjacentHTML('afterbegin','<div class="banner-info err">Erro ao montar esta aba: '+esc(e.message)+'</div>'); }
 }
 

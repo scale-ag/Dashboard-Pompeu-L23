@@ -8,7 +8,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <link rel="stylesheet" href="hm.css?t=20261215a">
 <link rel="stylesheet" href="funil.css?t=20261215a">
-<link rel="stylesheet" href="l23.css?t=20261218b">
+<link rel="stylesheet" href="l23.css?t=20261221a">
 </head>
 <body>
 <input type="checkbox" id="navToggle">
@@ -76,6 +76,7 @@
         <div class="grid">
           <div class="panel">
             <div class="panel-chart"><h3>Combinação diária</h3><p class="hint">Leads (barras: Google + Meta) · Gasto (vermelha) · CPL (eixo próprio).</p><div class="chart-box"><canvas id="fCombo"></canvas></div></div>
+            <div class="quick-range"></div>
             <div class="tbl-wrap tbl-normal"><table class="dt" id="fDaily"></table></div>
             <p class="note" style="padding:10px 15px 12px">Heatmap por coluna (custo em vermelho, volume/taxa em verde) · % quente comparado ao alvo de 70% · último dia no topo · <b>clique numa data para filtrar a aba inteira</b> (Ctrl = várias).</p>
             <div class="hfunnel-wrap"><h3>Funil de captação · do anúncio ao lead</h3><p class="hint">Quantas pessoas chegam em cada etapa e a taxa de passagem vinda da etapa anterior.</p><div class="hfunnel-scroll"><div class="hfunnel" id="fHFunnel"></div></div></div>
@@ -135,6 +136,7 @@
           </div>
           <div class="panel">
             <div class="panel-chart"><h3>Combinação diária</h3><p class="hint">Leads atribuídos (barras) · Gasto (linha) · CPL (eixo próprio).</p><div class="chart-box"><canvas id="cCombo"></canvas></div></div>
+            <div class="quick-range"></div>
             <div class="tbl-wrap tbl-normal"><table class="dt" id="cDaily"></table></div>
             <p class="note" style="padding:10px 15px 12px">Último dia no topo · <b>clique numa data para filtrar a aba inteira</b> (Ctrl = várias).</p>
             <div class="hfunnel-wrap"><h3>Funil de captação · do anúncio ao lead</h3><p class="hint">Quantas pessoas chegam em cada etapa e a taxa de passagem vinda da etapa anterior.</p><div class="hfunnel-scroll"><div class="hfunnel" id="cHFunnel"></div></div></div>
@@ -173,6 +175,6 @@
 </div>
 
 <script>document.write('<script src="data.js?t='+Date.now()+'"><\/script>');</script>
-<script src="l23.js?t=20261218b"></script>
+<script src="l23.js?t=20261221a"></script>
 </body>
 </html>

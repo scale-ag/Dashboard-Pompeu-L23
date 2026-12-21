@@ -996,6 +996,7 @@ function renderGrupos(){
 const PRESETS=[
   ['hoje','Hoje',()=>[TODAY,TODAY]],
   ['ontem','Ontem',()=>[addDays(TODAY,-1),addDays(TODAY,-1)]],
+  ['3d','3 dias',()=>[addDays(TODAY,-2),TODAY]],
   ['7d','7 dias',()=>[addDays(TODAY,-6),TODAY]],
   ['14d','14 dias',()=>[addDays(TODAY,-13),TODAY]],
   ['30d','30 dias',()=>[addDays(TODAY,-29),TODAY]],
@@ -1173,7 +1174,15 @@ function setPage(p,noRender){
   syncDateInputs();
   if(!noRender){ renderAll(); window.scrollTo(0,0); }
 }
+const QUICK=[['hoje','Hoje'],['ontem','Ontem'],['3d','3 dias'],['7d','7 dias'],['14d','14 dias'],['todo','Tudo']];
+function renderQuick(){
+  document.querySelectorAll('.quick-range').forEach(el=>{
+    el.innerHTML='<span class="qr-l">Período:</span>'+QUICK.map(q=>`<button class="chip ${STATE.preset===q[0]&&!STATE.selDays.size?'active':''}" data-q="${q[0]}">${q[1]}</button>`).join('');
+    el.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{ applyPreset(b.dataset.q); renderAll(); }));
+  });
+}
 function renderAll(){
+  renderQuick();
   renderFilterBar();
   try{ RENDER[STATE.page](); }
   catch(e){ console.error(e); const pg=$('page-'+STATE.page); if(pg) pg.insertAdjacentHTML('afterbegin','<div class="banner-info err">Erro ao montar esta aba: '+esc(e.message)+'</div>'); }

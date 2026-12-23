@@ -463,6 +463,52 @@ function renderGoalStrip(){
 }
 
 
+/* ---------------- meta × investido do período (dinâmica, igual ao "quanto investir por dia") ----------------
+   meta do dia d (por nível) = (meta do nível − investido do nível até d−1) ÷ dias de d até a data final (inclusive).
+   meta do período = soma das metas dos dias do período. Sempre o funil L23 inteiro (ignora filtros de campanha/plataforma/temperatura). */
+const GP_SPD=(()=>{ const m={}; GRAIN_L23.forEach(r=>{ const k=r.p+(r.t==='q'?'q':'f'); (m[r.d]=m[r.d]||{gq:0,gf:0,mq:0,mf:0})[k]+=r.sp; }); return m; })();
+const GP_LV={gq:['gq'],gf:['gf'],mq:['mq'],mf:['mf'],g:['gq','gf'],m:['mq','mf']};
+const gpShare=k=>(k[0]==='g'?PSHARE.g:PSHARE.m)*(k.length===1?1:(k[1]==='q'?TQ:TF));
+function goalPeriod(){
+  const start=DM_L23[0]; if(!start) return null;
+  let dates;
+  if(STATE.selDays.size&&DAYSEL[STATE.page]) dates=[...STATE.selDays].sort();
+  else { dates=[]; let a=STATE.from||start, b=STATE.to||TODAY_REAL; if(a<start) a=start; if(b>TODAY_REAL) b=TODAY_REAL;
+    for(let d=a; d<=b; d=addDays(d,1)) dates.push(d); }
+  dates=dates.filter(d=>d>=start&&d<=TODAY_REAL); if(!dates.length) return null;
+  const last=dates[dates.length-1], cum={gq:0,gf:0,mq:0,mf:0}, R={};
+  Object.keys(GP_LV).forEach(k=>R[k]={goal:0,act:0});
+  const want=new Set(dates);
+  for(let d=start; d<=last; d=addDays(d,1)){
+    const sp=GP_SPD[d]||{gq:0,gf:0,mq:0,mf:0};
+    if(want.has(d)){ const left=d<=GOAL.date?ndays(d,GOAL.date):0;
+      Object.entries(GP_LV).forEach(([k,bs])=>{ const done=bs.reduce((s,b)=>s+cum[b],0), G=GOAL.total*gpShare(k);
+        R[k].goal+=left?Math.max(0,G-done)/left:0; R[k].act+=bs.reduce((s,b)=>s+sp[b],0); }); }
+    Object.keys(cum).forEach(b=>cum[b]+=sp[b]);
+  }
+  const f=mf(); ['m','mq','mf'].forEach(k=>{ R[k].goal*=f; R[k].act*=f; });
+  R.all={goal:R.g.goal+R.m.goal, act:R.g.act+R.m.act};
+  R.q={goal:R.gq.goal+R.mq.goal, act:R.gq.act+R.mq.act}; R.f={goal:R.gf.goal+R.mf.goal, act:R.gf.act+R.mf.act};
+  return {R,dates,n:dates.length,today:want.has(TODAY_REAL)};
+}
+function gpStatus(x){
+  const p=x.goal>0?x.act/x.goal:(x.act>0?Infinity:null), diff=x.act-x.goal;
+  if(p===null) return {cls:'ok',p:null,txt:'sem meta'};
+  if(p>1.10) return {cls:'over',p,txt:'▲ passou '+brl0(diff)};
+  if(p<0.90) return {cls:'under',p,txt:'▼ faltou '+brl0(-diff)};
+  return {cls:'ok',p,txt:'✓ no alvo ('+(diff>=0?'+':'−')+brl0(Math.abs(diff))+')'};
+}
+function gpLine(x,label){
+  const s=gpStatus(x), mx=Math.max(x.goal,x.act)||1;
+  return `<div class="gp ${s.cls}"><span class="gp-l">🎯 ${label}</span>
+    <span><em>Meta</em><b>${brl0(x.goal)}</b></span><span><em>Investido</em><b>${brl0(x.act)}</b></span>
+    <span class="gp-bar" title="barra = investido · traço = meta"><i style="width:${(x.act/mx*100).toFixed(1)}%"></i><u style="left:${(x.goal/mx*100).toFixed(1)}%"></u></span>
+    <span class="gp-p">${s.p===Infinity?'acima':pct0(s.p)}</span><span class="gp-s">${s.txt}</span></div>`;
+}
+function gpMini2(x,label){ return `<span class="gp-tl"><span class="gp-tn">${label}</span>${gpMini(x)}<em>Investido</em><b>${brl0(x.act)}</b></span>`; }
+function gpMini(x){ const s=gpStatus(x);
+  return `<span class="gp-mini ${s.cls}" title="Meta ${brl0(x.goal)} · Investido ${brl0(x.act)}"><em>Meta</em><b>${brl0(x.goal)}</b> <i>${s.p===Infinity?'acima':pct0(s.p)} ${s.cls==='over'?'▲':s.cls==='under'?'▼':'✓'}</i></span>`; }
+
 /* ---------------- cabeçalho: total · Meta · Google (com quente/frio) ---------------- */
 function qfSplit(rows){
   const G={all:newB(),g:newB(),m:newB(),gq:newB(),gf:newB(),mq:newB(),mf:newB()};
@@ -472,19 +518,25 @@ function qfSplit(rows){
 function renderHeader(id,rows,pw){
   const el=$(id); if(!el) return;
   const X=qfSplit(rows), P=pw?qfSplit(scope('').filter(r=>inRange(r.d,pw.from,pw.to))):null;
+  const GP=STATE.page==='funil'?goalPeriod():null;
   const dl=(k,key)=>P?deltaBadge(X[k][key],P[k][key],key):'';
   const kpi=(lab,val,delta,cls)=>`<div class="hk ${cls||''}"><div class="hk-l">${lab}</div><div class="hk-v">${val}</div><div class="hk-d">${delta||''}</div></div>`;
   const tline=(k,icon,name,cls)=>{ const x=X[k]; return `<div class="hq ${cls}"><span class="hq-n">${icon} ${name}</span>
-    <span><em>Invest.</em><b>${brl0(x.gasto)}</b></span><span><em>Leads</em><b>${intf(x.ld)}</b></span><span><em>CPL</em><b>${brl(x.cpl)}</b></span></div>`; };
+    <span><em>Invest.</em><b>${brl0(x.gasto)}</b></span><span><em>Leads</em><b>${intf(x.ld)}</b></span><span><em>CPL</em><b>${brl(x.cpl)}</b></span>${GP?gpMini(GP.R[k]):''}</div>`; };
   const plat=(k,name,color)=>{ const x=X[k];
     return `<div class="hp" style="--pc:${color}"><div class="hp-t"><span class="dot" style="background:${color}"></span>${name}<small>${pct1(dv(x.gasto,X.all.gasto))} do investimento</small></div>
       <div class="hk-row">${kpi('Investimento',brl(x.gasto),dl(k,'gasto'))}${kpi('Leads',intf(x.ld),dl(k,'ld'))}${kpi('CPL',brl(x.cpl),dl(k,'cpl'),'cpl')}</div>
+      ${GP?gpLine(GP.R[k],'Meta do período'):''}
       ${tline(k+'q','🔥','Quente','hot')}${tline(k+'f','❄️','Frio','cold')}</div>`; };
   const A=X.all;
   el.innerHTML=`<div class="hdr">
     <div class="hp hp-all"><div class="hp-t">Total do período<small>${STATE.tax?'Meta c/ imposto':'Meta sem imposto'} · leads atribuídos às campanhas</small></div>
       <div class="hk-row">${kpi('Investimento total',brl(A.gasto),dl('all','gasto'),'big')}${kpi('Leads total',intf(A.ld),dl('all','ld'),'big')}${kpi('CPL geral',brl(A.cpl),dl('all','cpl'),'big cpl')}</div>
-      <div class="hq-all"><span class="hot">🔥 Quente <b>${pct0(A.pq)}</b> do investimento · CPL ${brl(A.cplQ)}</span><span class="cold">❄️ Frio <b>${pct0(ok(A.pq)?1-A.pq:null)}</b> · CPL ${brl(A.cplF)}</span></div></div>
+      <div class="hq-all"><span class="hot">🔥 Quente <b>${pct0(A.pq)}</b> do investimento · CPL ${brl(A.cplQ)}</span><span class="cold">❄️ Frio <b>${pct0(ok(A.pq)?1-A.pq:null)}</b> · CPL ${brl(A.cplF)}</span></div>
+      ${GP?`<div class="gp-box"><div class="gp-h">Meta de verba × investido · ${GP.n===1?br5(GP.dates[0]):br5(GP.dates[0])+' a '+br5(GP.dates[GP.n-1])} (${GP.n} ${GP.n===1?'dia':'dias'})${GP.today?' · <b>hoje ainda em andamento</b>':''}
+        <span class="gp-i" title="Meta do dia = (meta da plataforma/temperatura − o que já foi investido até o dia anterior) ÷ dias que faltam até ${brdate(GOAL.date)}. Meta do período = soma das metas de cada dia. Compara o funil L23 inteiro: não muda com filtro de campanha, plataforma ou temperatura.">ⓘ</span></div>
+        ${gpLine(GP.R.all,'Geral')}
+        <div class="gp-t">${gpMini2(GP.R.q,'🔥 Quente')}${gpMini2(GP.R.f,'❄️ Frio')}</div></div>`:''}</div>
     <div class="hdr-plats">${plat('m','Meta Ads',colM())}${plat('g','Google Ads',colG())}</div>
   </div>`;
 }

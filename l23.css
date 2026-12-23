@@ -192,3 +192,26 @@ body.no-period #periodPicker{opacity:.45; pointer-events:none}
 .float-scroll>div{height:1px}
 .float-scroll::-webkit-scrollbar{height:12px} .float-scroll::-webkit-scrollbar-thumb{background:var(--muted); border-radius:6px}
 .hm .cpl-star{color:#FACC15; font-size:10px; margin-left:3px; vertical-align:1px}
+
+/* meta × investido do período */
+.hm .gp-box{margin-top:10px; padding:10px 12px; border-radius:10px; background:var(--bg); border:1px solid var(--border)}
+.hm .gp-h{font-size:12px; color:var(--muted); margin-bottom:6px; display:flex; align-items:center; gap:6px}
+.hm .gp-h b{color:#F59E0B}
+.hm .gp-i{cursor:help; margin-left:auto; font-size:13px}
+.hm .gp{display:flex; flex-wrap:wrap; align-items:center; gap:6px 16px; margin-top:10px; padding:8px 12px; border-radius:10px; font-size:12.5px; background:var(--bg); border:1px solid var(--border); border-left:3px solid var(--gpc)}
+.hm .gp-box .gp{margin-top:0; padding:4px 0; border:0; background:none}
+.hm .gp em,.hm .gp-tl em,.hm .gp-mini em{font-style:normal; color:var(--muted); margin-right:5px; font-size:11.5px}
+.hm .gp b,.hm .gp-tl b,.hm .gp-mini b{font-variant-numeric:tabular-nums}
+.hm .gp-l{font-weight:700}
+.hm .gp-bar{position:relative; flex:1 1 120px; min-width:100px; max-width:260px; height:8px; border-radius:6px; background:color-mix(in srgb,var(--muted) 22%,transparent)}
+.hm .gp-bar i{position:absolute; left:0; top:0; bottom:0; border-radius:6px; background:var(--gpc)}
+.hm .gp-bar u{position:absolute; top:-4px; bottom:-4px; width:2px; margin-left:-1px; background:currentColor; border-radius:2px}
+.hm .gp-p{font-weight:800; font-size:14px; color:var(--gpc); font-variant-numeric:tabular-nums}
+.hm .gp-s{font-weight:700; color:var(--gpc)}
+.hm .gp.ok,.hm .gp-mini.ok{--gpc:#22C55E} .hm .gp.over,.hm .gp-mini.over{--gpc:#EF4444} .hm .gp.under,.hm .gp-mini.under{--gpc:#F59E0B}
+.hm .gp-mini{margin-left:auto; padding-left:10px; border-left:1px solid var(--border)}
+.hm .gp-mini i{font-style:normal; font-weight:800; color:var(--gpc); margin-left:4px}
+.hm .gp-t{display:flex; flex-wrap:wrap; gap:6px 28px; margin-top:4px; font-size:12.5px}
+.hm .gp-tl{display:flex; align-items:center; gap:6px}
+.hm .gp-tl .gp-mini{margin-left:0; padding-left:0; border-left:0; margin-right:8px}
+.hm .gp-tn{font-weight:700; min-width:70px}

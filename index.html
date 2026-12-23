@@ -8,7 +8,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <link rel="stylesheet" href="hm.css?t=20261215a">
 <link rel="stylesheet" href="funil.css?t=20261215a">
-<link rel="stylesheet" href="l23.css?t=20261223a">
+<link rel="stylesheet" href="l23.css?t=20261223b">
 </head>
 <body>
 <input type="checkbox" id="navToggle">
@@ -22,6 +22,7 @@
     <div class="nav-item" data-page="qualidade"><span class="ic">★</span> Qualidade &amp; Perfil</div>
     <div class="nav-item" data-page="paginas"><span class="ic">▤</span> Visão das Páginas</div>
     <div class="nav-item" data-page="grupos"><span class="ic">◨</span> Pesquisa &amp; Grupos</div>
+    <div class="nav-item" data-page="l22"><span class="ic">⇄</span> Cruzamento c/ Debriefing L22</div>
     <div class="nav-sep" style="margin:10px 14px 4px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;opacity:.6">Outros funis</div>
     <div class="nav-item" data-page="cbn"><span class="ic">◆</span> Carboon · CBN &amp; GPN</div>
     <div class="foot">Somente leitura · atualiza ~30 min<br><span id="buildFoot"></span></div>
@@ -105,7 +106,7 @@
         <h2 class="sec-title">Otimização · Campanha → Conjunto → Anúncio</h2>
         <p class="note" style="margin-top:-4px">Clique numa linha para filtrar <b>a aba inteira</b> (funil, gráficos, tabela diária e as outras tabelas). Ctrl/⌘ = seleção múltipla. Clique de novo para limpar. Colunas ordenáveis e redimensionáveis.</p>
         <div class="table-chart-pair">
-          <div class="thead-title">Campanhas</div>
+          <div class="thead-title">Campanhas <span class="top-f" id="tf-tCamp"></span></div>
           <div class="tbl-wrap tbl-full"><table class="dt" id="tCamp"></table></div>
           <div class="pair-chart"><div class="pc-title">CPL por campanha, por dia</div><canvas id="chCamp"></canvas></div>
         </div>
@@ -115,7 +116,7 @@
           <div class="pair-chart"><div class="pc-title">CPL por conjunto, por dia</div><canvas id="chAdset"></canvas></div>
         </div>
         <div class="table-chart-pair">
-          <div class="thead-title">Anúncios</div>
+          <div class="thead-title">Anúncios <span class="top-f" id="tf-tAd"></span></div>
           <div class="tbl-wrap tbl-double"><table class="dt" id="tAd"></table></div>
           <div class="pair-chart"><div class="pc-title">CPL por anúncio, por dia</div><canvas id="chAd"></canvas></div>
         </div>
@@ -126,6 +127,7 @@
       <div class="page hm" id="page-qualidade"><div id="qRoot"></div></div>
       <div class="page hm" id="page-paginas"><div id="pRoot"></div></div>
       <div class="page hm" id="page-grupos"><div id="gRoot"></div></div>
+      <div class="page hm" id="page-l22"><div id="xRoot"></div></div>
 
       <div class="page hm" id="page-cbn">
         <div id="cbnWarn"></div>
@@ -175,6 +177,7 @@
 </div>
 
 <script>document.write('<script src="data.js?t='+Date.now()+'"><\/script>');</script>
-<script src="l23.js?t=20261223a"></script>
+<script src="debrief-l22.js?t=20261223b"></script>
+<script src="l23.js?t=20261223b"></script>
 </body>
 </html>

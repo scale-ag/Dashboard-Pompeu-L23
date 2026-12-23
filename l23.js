@@ -213,6 +213,10 @@ const HEAT_HUE={gasto:'--heat-gasto',fat:'--heat-fat',roas:'--heat-roas'};
 const CPL_IDEAL=5, CPL_MB=4.5, CPL_EXC=4;
 const starOf=(c,v)=>c.heat==='cpl5'&&ok(v)&&Math.round(v*100)/100<=CPL_EXC?' <span class="cpl-star" title="CPL excelente (até R$ 4)">★</span>':'';
 function heat(v,lo,hi,kind){
+  if(kind==='roas'){ if(!ok(v)) return 'transparent';   /* ROAS (debriefing): >= 1,2x verde · < 0,8x vermelho */
+    if(v>=1.2){ const c=hx2rgb(cvar('--heat-fat')); return `rgba(${c[0]},${c[1]},${c[2]},${(0.18+0.4*Math.min(1,(v-1.2)/1.8)).toFixed(3)})`; }
+    if(v<0.8){ const c=hx2rgb(cvar('--heat-gasto')); return `rgba(${c[0]},${c[1]},${c[2]},${(0.15+0.4*Math.min(1,(0.8-v)/0.8)).toFixed(3)})`; }
+    return 'transparent'; }
   if(kind==='cpl5'){ if(!ok(v)) return 'transparent'; v=Math.round(v*100)/100;   /* compara pelo valor exibido (centavos) */
     /* régua do CPL (21/12): ≤ R$ 5 bom (verde fraco) · ≤ R$ 4,50 muito bom (verde médio) · ≤ R$ 4 excelente (verde forte + ★) · acima de R$ 5 vermelho, cheio em R$ 10 */
     if(v<=CPL_IDEAL){ const a=v<=CPL_EXC?0.62:(v<=CPL_MB?0.40:0.20), c=hx2rgb(cvar('--heat-fat')); return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
@@ -665,16 +669,18 @@ function hierTable(id,dim,key,nameFn,label,selSet,cbn){
   const glOf=a=>(a.pg?GOAL.total*PSHARE.g*((a.tq&&a.tf)?1:(a.tq?TQ:TF)):0)+(a.pm?GOAL.total*PSHARE.m*((a.tq&&a.tf)?1:(a.tq?TQ:TF)):0);
   ents.forEach(e=>{ const gl=cbn?0:glOf(e.a); e.d.meta=gl?(e.a.spG+e.a.spM)/gl:null; e.d.share=totSp?e.d.gasto/totSp:null; });
   const tempOf=a=>a.tq&&a.tf?'<span class="tb q">Q</span><span class="tb f">F</span>':tempBadge(a.tq?'q':'f');
-  const cols=[{key:'dim',label,type:'dim',big:true,w:dim==='A'?340:420},{key:'plat',label:'Plat.',type:'html',w:72},{key:'temp',label:'Público',type:'html',w:78},
-    {key:'sig',label:'Sinal',type:'html',w:124,tip:'CPL ≤ 0,8× a mediana da tabela = Acelerar · ≥ 1,35× = Revisar · senão Manter (mínimo 3 leads).'}].concat(cbn?CBN_COLS:METRIC_COLS);
-  const tr=ents.map(e=>{ const s=signal(e.d,med);
-    return {k:e.k, tip:{dim:dim==='A'?nameC(SC[+e.k])+' › '+nameFn(e.k):nameFn(e.k)}, sort:{plat:e.a.pm?'m':'g', temp:e.a.tq?'q':'f', sig:String(s.o)},
-      cells:Object.assign({dim:nameFn(e.k), plat:platBadge(e.a), temp:tempOf(e.a), sig:`<span class="sig ${s.c}">${s.t}</span>`}, metricCells(e.d))}; });
+  const hasTop=(dim==='C'||dim==='D')&&!cbn&&!!DB22;
+  const cols=(hasTop?[{key:'top',label:'TOP',type:'html',w:62,tip:dim==='C'?'Tipo de campanha (canal · temperatura · página) no debriefing do L22: 🏆 = ROAS acima de 1,2x · foice = R$ 1.500+ investidos e ROAS abaixo de 0,8x. Clique para ordenar; filtre nos botões acima da tabela.':'Mesmo criativo no debriefing do L22: 🏆 = ROAS acima de 1,2x · foice = R$ 1.500+ investidos e ROAS abaixo de 0,8x. Clique para ordenar; filtre nos botões acima da tabela.'}]:[]).concat([{key:'dim',label,type:'dim',big:true,w:dim==='A'?340:420},{key:'plat',label:'Plat.',type:'html',w:72},{key:'temp',label:'Público',type:'html',w:78},
+    {key:'sig',label:'Sinal',type:'html',w:124,tip:'CPL ≤ 0,8× a mediana da tabela = Acelerar · ≥ 1,35× = Revisar · senão Manter (mínimo 3 leads).'}]).concat(cbn?CBN_COLS:METRIC_COLS);
+  let tr=ents.map(e=>{ const s=signal(e.d,med), tb=hasTop?topBadgeL23(dim,nameFn(e.k),e.a):null;
+    return {k:e.k, tb:tb?tb.t:'', tip:{dim:dim==='A'?nameC(SC[+e.k])+' › '+nameFn(e.k):nameFn(e.k)}, sort:{plat:e.a.pm?'m':'g', temp:e.a.tq?'q':'f', sig:String(s.o), top:tb?tb.s:1},
+      cells:Object.assign({top:tb?tb.html:'', dim:nameFn(e.k), plat:platBadge(e.a), temp:tempOf(e.a), sig:`<span class="sig ${s.c}">${s.t}</span>`}, metricCells(e.d))}; });
+  if(hasTop){ renderTopF(id); const tf=STATE.topF[id]||'all'; if(tf!=='all') tr=tr.filter(r=>r.tb===tf); }
   if(!STATE.sort[id]) tr.sort((x,y)=>(y.cells.gasto||0)-(x.cells.gasto||0));
   const t=totals(rows), td=derive(t); td.share=totSp?1:null;
   const tq=rows.some(r=>r.t==='q'), tf=rows.some(r=>r.t==='f'), pg=rows.some(r=>r.p==='g'), pm=rows.some(r=>r.p==='m');
   const glT=cbn?0:glOf({pg,pm,tq,tf}); td.meta=glT?(t.spG+t.spM)/glT:null;
-  renderTable({id,cols,rows:tr,total:Object.assign({dim:null,plat:'',temp:'',sig:''},metricCells(td)),selSet,
+  renderTable({id,cols,rows:tr,total:Object.assign({top:'',dim:hasTop?'Total Geral':null,plat:'',temp:'',sig:''},metricCells(td)),selSet,
     onSelect:(k,e)=>selDim(dim,k,e&&(e.ctrlKey||e.metaKey))});
 }
 
@@ -1214,10 +1220,209 @@ function renderCbnProfile(){
     sw.querySelectorAll('.chip').forEach(c=>c.addEventListener('click',()=>{ STATE.cbnOrig=c.dataset.o; renderCbnProfile(); })); }
 }
 
+/* =====================================================================
+   PAGE: Cruzamento c/ Debriefing L22 (23/12) + coluna TOP (🏆 / foice) nas tabelas do Funil
+   Fonte: debrief-l22.js (só agregados). Projeção = leads do L23 × valor por lead do L22 (receita ÷ leads).
+===================================================================== */
+const DB22=window.DEBRIEF_L22||null;
+FMTT.roas=v=>ok(v)?nf2.format(v)+'x':'-';
+const SICKLE='<svg class="sickle" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M20.5 3.2c-4.6-.9-9.6 1-11.9 5.2-1.6 2.9-1.4 6.3.3 8.9l1.5-1.5c-1.1-2-1.2-4.5 0-6.6 1.8-3.3 5.8-4.9 9.5-4.1-2.6.3-5 1.8-6.3 4.2-.9 1.6-1.1 3.4-.7 5.1l1.6-1.6c-.1-1 .1-2.1.6-3 1.3-2.4 4-3.5 6.5-3l-.1-3.6z" fill="currentColor"/><path d="M3.2 20.8l6.9-6.9 1.4 1.4-6.9 6.9a1 1 0 0 1-1.4-1.4z" fill="#8b5a2b"/></svg>';
+const L22K=300;   /* suavização do valor por lead: criativo/tipo com poucos leads puxa para a média do canal × temperatura */
+const ckey=s=>{ let x=String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  x=x.replace(/\.(mp4|mov|png|jpe?g)/g,'').replace(/(\s*[\u2014\u2013-]\s*copia)+/g,'').replace(/_v\d+_hash_\d+$/,'').replace(/_l2\d\b/g,'');
+  return x.replace(/[^a-z0-9]/g,''); };
+const tOfName=n=>/QUENTE|RMKT|AQC|AQUEC/i.test(n)?'q':'f';
+const pageOf=n=>{ const s=String(n||'').toUpperCase(); if(/GITHUB/.test(s)) return 'GITHUB'; const m=s.match(/LPV\s*(\d)/); if(m) return 'LPV'+m[1];
+  if(/ALUNOS/.test(s)) return 'ALUNOS'; if(/LEADS[-_ ]?ANTIGOS/.test(s)) return 'LEADS-ANTIGOS'; return 'OUTRA'; };
+const famLabel=k=>{ const [p,t,pg]=k.split('|'); return (p==='g'?'Google':'Meta')+' · '+(t==='q'?'🔥 Quente':'❄️ Frio')+' · '+(pg==='OUTRA'?'outras páginas':pg==='GITHUB'?'Página GitHub':pg==='ALUNOS'?'LP Alunos':pg==='LEADS-ANTIGOS'?'LP Leads antigos':pg); };
+const PTL={gq:'Google · 🔥 Quente',gf:'Google · ❄️ Frio',mq:'Meta · 🔥 Quente',mf:'Meta · ❄️ Frio'};
+const nb22=()=>({inv:0,ld:0,fat:0,v:0});
+const ad22=(b,inv,ld,fat,v)=>{ b.inv+=inv; b.ld+=ld; b.fat+=fat; b.v+=v; return b; };
+let X22=null;
+function l22Index(){
+  if(X22||!DB22) return X22;
+  const pt={all:nb22(),g:nb22(),m:nb22(),gq:nb22(),gf:nb22(),mq:nb22(),mf:nb22()}, fam={}, cr={}, sets=[];
+  DB22.camps.forEach(([p,n,inv,ld,fat,v])=>{ if(!inv||!/^SIP-L22/i.test(n)) return; const t=tOfName(n), k=p+'|'+t+'|'+pageOf(n);
+    [pt.all,pt[p],pt[p+t]].forEach(b=>ad22(b,inv,ld,fat,v)); ad22(fam[k]||(fam[k]=Object.assign(nb22(),{camps:[]})),inv,ld,fat,v); fam[k].camps.push(n); });
+  DB22.ads.forEach(([p,c,s,a,inv,ld,fat,v])=>{ if(!inv&&!v) return; const k=ckey(a), t=tOfName(c);
+    const o=cr[k]||(cr[k]={k,name:a,big:0,all:nb22(),g:nb22(),m:nb22(),pt:{}});
+    if(inv>o.big){ o.big=inv; o.name=a; }
+    ad22(o.all,inv,ld,fat,v); ad22(o[p],inv,ld,fat,v); ad22(o.pt[p+t]||(o.pt[p+t]=nb22()),inv,ld,fat,v); });
+  DB22.sets.forEach(([p,c,s,inv,ld,fat,v])=>{ if(!inv&&!v) return; const parts=String(s).split('|'), last=parts[parts.length-1];
+    sets.push({p,c,s,t:tOfName(c),inv,ld,fat,v,ck:/AD_?\d+/i.test(last)?ckey(last):null}); });
+  const vl=b=>b&&b.ld?b.fat/b.ld:null;
+  const VL={}; Object.keys(pt).forEach(k=>VL[k]=vl(pt[k])); if(!ok(VL.mf)) VL.mf=VL.m; if(!ok(VL.gf)) VL.gf=VL.g;
+  X22={pt,fam,cr,sets,VL};
+  return X22;
+}
+/* selo: 🏆 ROAS > 1,2x · foice = investiu >= cutMin e ROAS < 0,8x (mesmo princípio da coluna TOP do webinar) */
+function l22Sel(st){ if(!st||!st.inv) return null; const roas=st.fat/st.inv;
+  if(roas>DB22.trophy) return {t:'top',s:2,roas}; if(st.inv>=DB22.cutMin&&roas<DB22.cutRoas) return {t:'cut',s:0,roas}; return {t:'mid',s:1,roas}; }
+const l22Line=(lab,st)=>`${lab}: ROAS ${nf2.format(st.fat/st.inv)}x · ${intf(st.v)} venda(s) · ${brl0(st.fat)} de receita com ${brl0(st.inv)} investidos · ${intf(st.ld)} leads`;
+function l22BadgeHtml(sel,title){
+  if(!sel||sel.t==='mid') return '';
+  if(sel.t==='top') return `<span class="top-b" title="${esc('TOP no debriefing L22 (ROAS acima de '+nf2.format(DB22.trophy)+'x) · '+title)}">🏆<small>${nf2.format(sel.roas)}x</small></span>`;
+  return `<span class="top-b cut" title="${esc('Foice: muito gasto e pouco retorno no L22 ('+brl0(DB22.cutMin)+'+ investidos e ROAS abaixo de '+nf2.format(DB22.cutRoas)+'x). Não insistir. · '+title)}">${SICKLE}<small>${nf2.format(sel.roas)}x</small></span>`;
+}
+/* coluna TOP do Funil: anúncio casa pelo criativo (nome sem "— Cópia", "_L23", ".mp4"…), campanha pelo tipo (canal · temperatura · página) */
+function topBadgeL23(dim,name,a){
+  const X=l22Index(); if(!X) return null;
+  if(dim==='D'){ const c=X.cr[ckey(name)]; if(!c) return null;
+    const hits=[]; if(a.pg&&c.g.inv) hits.push(['Google',c.g]); if(a.pm&&c.m.inv) hits.push(['Meta',c.m]);
+    let note=''; if(!hits.length){ hits.push(['Todos os canais',c.all]); note=' (no L22 rodou em '+(c.g.inv&&c.m.inv?'Google e Meta':c.g.inv?'Google':'Meta')+')'; }
+    const sels=hits.map(h=>Object.assign({h},l22Sel(h[1]))).filter(x=>x.t);
+    const top=sels.filter(x=>x.t==='top'), cut=sels.filter(x=>x.t==='cut'), pick=top.length?top.reduce((m,x)=>x.roas>m.roas?x:m):cut.length?cut.reduce((m,x)=>x.roas<m.roas?x:m):null;
+    if(!pick) return {t:'',s:1,html:''};
+    return {t:pick.t,s:pick.s,html:l22BadgeHtml(pick,'Criativo '+c.name+note+' · '+sels.map(x=>l22Line(x.h[0],x.h[1])).join(' | '))}; }
+  if(dim==='C'){ const sels=[]; [['g',a.pg],['m',a.pm]].forEach(([p,on])=>{ if(!on) return; const k=p+'|'+(a.tq?'q':'f')+'|'+pageOf(name), f=X.fam[k];
+      if(f&&f.inv){ const s=l22Sel(f); if(s) sels.push(Object.assign({k,f},s)); } });
+    const top=sels.filter(x=>x.t==='top'), cut=sels.filter(x=>x.t==='cut'), pick=top[0]||cut[0]||null;
+    if(!pick) return {t:'',s:1,html:''};
+    return {t:pick.t,s:pick.s,html:l22BadgeHtml(pick,'Tipo de campanha '+famLabel(pick.k)+' no L22 · '+l22Line('Total do tipo',pick.f)+' · '+pick.f.camps.length+' campanha(s)')}; }
+  return null;
+}
+STATE.topF=STATE.topF||{};
+function renderTopF(id,opts,rerender){
+  const el=document.getElementById('tf-'+id); if(!el) return;
+  if(!DB22){ el.innerHTML=''; return; }
+  const cur=STATE.topF[id]||'all';
+  el.innerHTML=(opts||[['all','Todos'],['top','🏆 Só TOP'],['cut',SICKLE+' Só foice']]).map(o=>`<button class="chip${cur===o[0]?' active':''}" data-v="${o[0]}">${o[1]}</button>`).join('');
+  el.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',ev=>{ ev.stopPropagation(); STATE.topF[id]=b.dataset.v; (rerender||renderAll)(); }));
+}
+
+function renderL22(){
+  const root=$('xRoot'); if(!root) return;
+  const X=l22Index();
+  if(!X){ root.innerHTML='<p class="note">Debriefing do L22 não carregado (debrief-l22.js).</p>'; return; }
+  const rows=GRAIN_L23.filter(r=>inPeriod(r.d)), VL=X.VL;
+  /* L23 por canal × temperatura */
+  const P23={gq:{sp:0,ld:0},gf:{sp:0,ld:0},mq:{sp:0,ld:0},mf:{sp:0,ld:0}};
+  rows.forEach(r=>{ const b=P23[r.p+r.t]; if(b){ b.sp+=r.sp; b.ld+=r.ld; } });
+  const fatP=k=>P23[k].ld*(VL[k]||0);
+  const T23={sp:0,ld:0,fat:0}; Object.keys(P23).forEach(k=>{ T23.sp+=P23[k].sp; T23.ld+=P23[k].ld; T23.fat+=fatP(k); });
+  /* projeção na meta: verba da meta por canal × temperatura, no CPL do período */
+  const GM={}; let gmL=0,gmF=0,gmV=0;
+  Object.keys(P23).forEach(k=>{ const sp=GOAL.total*(k[0]==='g'?PSHARE.g:PSHARE.m)*(k[1]==='q'?TQ:TF), cpl=dv(P23[k].sp,P23[k].ld);
+    const ld=cpl?sp/cpl:0, conv=dv(X.pt[k].v,X.pt[k].ld)??dv(X.pt[k[0]].v,X.pt[k[0]].ld)??0; GM[k]={sp,ld,fat:ld*(VL[k]||0)}; gmL+=ld; gmF+=GM[k].fat; gmV+=ld*conv; });
+  const A=X.pt.all, nd=STATE.from&&STATE.to?ndays(STATE.from,STATE.to):null;
+  const per=(STATE.from?br5(STATE.from):'início')+' a '+(STATE.to?br5(STATE.to):'hoje');
+  const cards=mrow('Debriefing L22 · vendas Prosperus atribuídas ao tráfego pago (Meta c/ imposto)',[
+      mcard('Investido L22',brl0(A.inv),'Google '+brl0(X.pt.g.inv)+' · Meta '+brl0(X.pt.m.inv)),
+      mcard('Receita L22',brl0(A.fat),intf(A.v)+' vendas · ticket '+brl0(dv(A.fat,A.v))),
+      mcard('ROAS L22',FMTT.roas(dv(A.fat,A.inv)),'Google <b>'+FMTT.roas(dv(X.pt.g.fat,X.pt.g.inv))+'</b> · Meta <b>'+FMTT.roas(dv(X.pt.m.fat,X.pt.m.inv))+'</b>','t-front'),
+      mcard('Valor do lead L22',brl(VL.all),'receita ÷ '+intf(A.ld)+' leads · CPL L22 '+brl(dv(A.inv,A.ld))),
+      mcard('Conversão lead → venda',pct(dv(A.v,A.ld)),'1 venda a cada '+intf(dv(A.ld,A.v))+' leads')])+
+    mrow('Projeção do L23 com os números do L22 · período '+per,[
+      mcard('Investido L23',brl0(T23.sp),intf(T23.ld)+' leads · CPL '+brl(dv(T23.sp,T23.ld))),
+      mcard('Receita projetada',brl0(T23.fat),'leads × valor do lead do L22 (canal × temperatura)'),
+      mcard('ROAS projetado',FMTT.roas(dv(T23.fat,T23.sp)),'L22 fechou em '+FMTT.roas(dv(A.fat,A.inv)),dv(T23.fat,T23.sp)>=1.2?'t-front':''),
+      mcard('Vendas projetadas',intf(Object.keys(P23).reduce((s,k)=>s+P23[k].ld*(dv(X.pt[k].v,X.pt[k].ld)??dv(X.pt[k[0]].v,X.pt[k[0]].ld)??0),0)),'conversão lead → venda do L22'),
+      mcard('CPL de equilíbrio',brl(VL.all),'ROAS 1,0x · p/ 1,2x: CPL até <b>'+brl(VL.all/1.2)+'</b>')])+
+    mrow('Se o L23 investir a meta de '+brl0(GOAL.total)+' (80/20 e 70/30) no CPL do período',[
+      mcard('Leads na meta',intf(gmL),'verba de cada canal × temperatura ÷ CPL do período'),
+      mcard('Receita projetada',brl0(gmF),'leads × valor do lead do L22'),
+      mcard('ROAS projetado',FMTT.roas(dv(gmF,GOAL.total)),'sobre '+brl0(GOAL.total),dv(gmF,GOAL.total)>=1.2?'t-front':''),
+      mcard('Vendas projetadas',intf(gmV),'L22: '+intf(A.v)+' vendas no tráfego pago')]);
+  /* ---- Como trabalhar (leitura automática) ---- */
+  const crRows=l22CreativeRows(X,rows);
+  const esc5=a=>a.slice(0,5).map(r=>`<b>${esc(r.name)}</b> <span class="muted">(${r.why})</span>`).join(' · ');
+  const scale=crRows.filter(r=>r.act==='scale').sort((a,b)=>b.sp23-a.sp23);
+  const test=crRows.filter(r=>r.act==='test').sort((a,b)=>b.fat22-a.fat22);
+  const cut=crRows.filter(r=>r.act==='cut').sort((a,b)=>b.sp23-a.sp23);
+  const ptR=Object.keys(P23).filter(k=>P23[k].ld>=50).map(k=>({k,r:dv(fatP(k),P23[k].sp)})).sort((a,b)=>b.r-a.r);
+  const newSp=crRows.filter(r=>r.act==='new').reduce((s,r)=>s+r.sp23,0);
+  const tips=[];
+  if(ptR.length) tips.push(`<b>Canal × temperatura:</b> melhor projeção em <b>${PTL[ptR[0].k]}</b> (${FMTT.roas(ptR[0].r)}), pior em <b>${PTL[ptR[ptR.length-1].k]}</b> (${FMTT.roas(ptR[ptR.length-1].r)}). CPL de equilíbrio do L22: Google quente ${brl(VL.gq)}, Google frio ${brl(VL.gf)}, Meta quente ${brl(VL.mq)}.`);
+  if(scale.length) tips.push(`<b>🚀 Escalar</b> (🏆 no L22 e CPL do L23 dentro do ROAS 1,2x): ${esc5(scale)}`);
+  if(test.length) tips.push(`<b>🧪 Testar no L23</b> (🏆 no L22 com 2+ vendas e sem gasto no período): ${esc5(test)}`);
+  if(cut.length) tips.push(`<b>✂️ Cortar</b> (foice no L22 e ainda gastando no L23): ${esc5(cut)}`);
+  tips.push(`<b>Criativos novos</b> (sem histórico no L22) levam <b>${pct0(dv(newSp,T23.sp))}</b> do investido do período. Nesses, a projeção usa o valor do lead do canal × temperatura.`);
+  root.innerHTML=`<p class="note"><b>${esc(DB22.titulo)}</b> · ${esc(DB22.nota)} Fonte: ${esc(DB22.fonte)}. A projeção supõe que o lead do L23 vale o mesmo que o do L22 (receita ÷ leads). Criativo/tipo com poucos leads é puxado para a média do canal × temperatura (${L22K} leads de peso). 🏆 = ROAS acima de ${nf2.format(DB22.trophy)}x · ${SICKLE} foice = ${brl0(DB22.cutMin)}+ investidos e ROAS abaixo de ${nf2.format(DB22.cutRoas)}x. Período do L23 = filtro de datas no topo.</p>
+    <div class="macro">${cards}</div>
+    <div class="card l22-tips"><h3>Como trabalhar no L23 a partir do L22</h3><ul>${tips.map(t=>'<li>'+t+'</li>').join('')}</ul></div>
+    <h2 class="sec-title">Canal × temperatura</h2>
+    <div class="panel"><div class="tbl-wrap"><table class="dt" id="xPT"></table></div></div>
+    <h2 class="sec-title">Tipo de campanha (canal · temperatura · página)</h2>
+    <p class="note" style="margin-top:-4px">Campanhas do L22 e do L23 agrupadas pela página (LPV1, LPV2…). É o mesmo cruzamento da coluna TOP das campanhas no Funil.</p>
+    <div class="panel"><div class="tbl-wrap tbl-full"><table class="dt" id="xFam"></table></div></div>
+    <h2 class="sec-title">Criativos · L22 × L23 <span class="top-f" id="tf-xCr"></span></h2>
+    <p class="note" style="margin-top:-4px">Mesmo criativo = mesmo nome sem "— Cópia", "_L23", ".mp4" e "_hash". Soma todos os canais/campanhas onde rodou. É o mesmo cruzamento da coluna TOP dos anúncios no Funil.</p>
+    <div class="panel"><div class="tbl-wrap tbl-full"><table class="dt" id="xCr"></table></div></div>
+    <h2 class="sec-title">Conjuntos do L22 (referência) <span class="top-f" id="tf-xSet"></span></h2>
+    <p class="note" style="margin-top:-4px">No Meta o conjunto do L22 leva o nome do criativo; "no L23" mostra se esse criativo teve gasto no período.</p>
+    <div class="panel"><div class="tbl-wrap tbl-double"><table class="dt" id="xSet"></table></div></div>`;
+  /* ---- tabela canal × temperatura ---- */
+  const C22=[{key:'inv',label:'Invest. L22',type:'brl0',w:104},{key:'ld',label:'Leads L22',type:'int',w:84},{key:'cpl',label:'CPL L22',type:'brl',w:80},{key:'v',label:'Vendas',type:'int',w:66},
+    {key:'conv',label:'Lead→venda',type:'pct',w:84},{key:'fat',label:'Receita L22',type:'brl0',w:108},{key:'roas',label:'ROAS L22',type:'roas',heat:'roas',w:80},{key:'vl',label:'Valor do lead',type:'brl',w:92,tip:'Receita ÷ leads no L22 = CPL de equilíbrio (ROAS 1,0x)'}];
+  const C23=[{key:'sp',label:'Invest. L23',type:'brl0',w:104},{key:'ld23',label:'Leads L23',type:'int',w:84},{key:'cpl23',label:'CPL L23',type:'brl',heat:'cpl5',w:80},
+    {key:'roasP',label:'ROAS proj.',type:'roas',heat:'roas',w:82,tip:'Valor do lead do L22 ÷ CPL do L23'},{key:'fatP',label:'Receita proj.',type:'brl0',w:108}];
+  const c22=b=>({inv:b.inv,ld:b.ld,cpl:dv(b.inv,b.ld),v:b.v,conv:dv(b.v,b.ld),fat:b.fat,roas:dv(b.fat,b.inv),vl:dv(b.fat,b.ld)});
+  const ptRows=Object.keys(P23).map(k=>{ const b=X.pt[k], f=fatP(k), vlx=VL[k];
+    return {k, cells:Object.assign({dim:PTL[k]+(b.inv?'':' <small class="muted">(sem no L22: usa Meta geral)</small>')},c22(b),{vl:vlx,sp:P23[k].sp,ld23:P23[k].ld,cpl23:dv(P23[k].sp,P23[k].ld),roasP:dv(f,P23[k].sp),fatP:f,eq12:vlx?vlx/1.2:null})}; });
+  renderTable({id:'xPT',cols:[{key:'dim',label:'Canal · temperatura',type:'html',w:230}].concat(C22,[{key:'eq12',label:'CPL p/ ROAS 1,2x',type:'brl',w:104,tip:'Valor do lead ÷ 1,2'}],C23),rows:ptRows,
+    total:Object.assign({dim:'Total'},c22(A),{sp:T23.sp,ld23:T23.ld,cpl23:dv(T23.sp,T23.ld),roasP:dv(T23.fat,T23.sp),fatP:T23.fat,eq12:VL.all/1.2})});
+  /* ---- tipos de campanha ---- */
+  const F23={}; rows.forEach(r=>{ const k=r.p+'|'+r.t+'|'+pageOf(nameC(r.c)), b=F23[k]||(F23[k]={sp:0,ld:0,n:new Set()}); b.sp+=r.sp; b.ld+=r.ld; if(r.sp>0||r.ld>0) b.n.add(r.c); });
+  const famRows=[...new Set(Object.keys(X.fam).concat(Object.keys(F23)))].map(k=>{ const f=X.fam[k]||nb22(), g=F23[k]||{sp:0,ld:0,n:new Set()}, base=VL[k.slice(0,1)+k.slice(2,3)]||VL.all;
+      const vls=(f.fat+L22K*base)/(f.ld+L22K), fp=g.ld*vls, sel=f.inv?l22Sel(f):null;
+      return {k, sort:{top:sel?sel.s:1}, cells:Object.assign({top:sel?l22BadgeHtml(sel,l22Line('Total do tipo',f)):'',dim:famLabel(k),nc:(f.camps?f.camps.length:0)+' / '+g.n.size},
+        f.inv?c22(f):{},{sp:g.sp,ld23:g.ld,cpl23:dv(g.sp,g.ld),roasP:dv(fp,g.sp),fatP:fp})}; })
+    .filter(r=>r.cells.inv||r.cells.sp).sort((a,b)=>(b.cells.sp||0)-(a.cells.sp||0)||(b.cells.inv||0)-(a.cells.inv||0));
+  renderTable({id:'xFam',cols:[{key:'top',label:'TOP',type:'html',w:62},{key:'dim',label:'Tipo de campanha',type:'dim',w:250},{key:'nc',label:'Camp. L22 / L23',type:'dim',w:96}].concat(C22,C23),rows:famRows});
+  /* ---- criativos ---- */
+  const fC=STATE.topF.xCr||'all';
+  renderTopF('xCr',[['all','Todos'],['run','Rodando no L23'],['top','🏆 TOP no L22'],['test','🧪 TOP fora do L23'],['cut',SICKLE+' Foice'],['new','Novos (sem L22)']],renderL22);
+  const crF=crRows.filter(r=>fC==='all'||(fC==='run'&&r.sp23>0)||(fC==='top'&&r.sel&&r.sel.t==='top')||(fC==='test'&&r.act==='test')||(fC==='cut'&&r.sel&&r.sel.t==='cut')||(fC==='new'&&r.act==='new'));
+  const ACT={scale:'<span class="sig go">🚀 Escalar</span>',keep:'<span class="sig keep">✅ Manter</span>',cplhi:'<span class="sig bad">⚠️ CPL alto p/ o histórico</span>',watch:'<span class="sig keep">👀 Observar</span>',
+    cut:'<span class="sig bad">✂️ Cortar</span>',test:'<span class="sig go">🧪 Testar no L23</span>',luck:'<span class="sig keep">🎲 1 venda: testar com cautela</span>',noreact:'<span class="sig bad">⛔ Não reativar</span>',new:'<span class="sig keep">🆕 Novo · sem histórico</span>',none:''};
+  renderTable({id:'xCr',cols:[{key:'top',label:'TOP',type:'html',w:62},{key:'dim',label:'Criativo',type:'dim',big:true,w:380},{key:'act',label:'Ação',type:'html',w:178},
+      {key:'pl22',label:'Canal L22',type:'html',w:84},{key:'inv',label:'Invest. L22',type:'brl0',w:100},{key:'ld',label:'Leads L22',type:'int',w:80},{key:'cpl',label:'CPL L22',type:'brl',w:78},
+      {key:'v',label:'Vendas',type:'int',w:62},{key:'roas',label:'ROAS L22',type:'roas',heat:'roas',w:78},{key:'det',label:'L22 por canal · temp.',type:'html',w:210},
+      {key:'pl23',label:'Canal L23',type:'html',w:84}].concat(C23),
+    rows:crF.map(r=>({k:r.k,tip:{dim:r.names.join(' | ')},sort:{top:r.sel?r.sel.s:1,act:r.ord,pl22:r.pl22t,pl23:r.pl23t,det:r.inv22},
+      cells:{top:r.badge,dim:r.name,act:ACT[r.act]||'',pl22:r.pl22,inv:r.inv22||null,ld:r.c?r.c.all.ld:null,cpl:r.c?dv(r.c.all.inv,r.c.all.ld):null,v:r.c?r.c.all.v:null,roas:r.c?dv(r.c.all.fat,r.c.all.inv):null,
+        det:r.det,pl23:r.pl23,sp:r.sp23||null,ld23:r.sp23||r.ld23?r.ld23:null,cpl23:dv(r.sp23,r.ld23),roasP:r.roasP,fatP:r.fatP}})).sort((a,b)=>(b.cells.sp||0)-(a.cells.sp||0)||(b.cells.inv||0)-(a.cells.inv||0))});
+  /* ---- conjuntos L22 ---- */
+  const fS=STATE.topF.xSet||'all';
+  renderTopF('xSet',null,renderL22);
+  const run=new Set(crRows.filter(r=>r.sp23>0).map(r=>r.k));
+  const setRows=X.sets.filter(s=>s.inv>=300||s.v>0).map((s,i)=>{ const sel=l22Sel(s);
+      return {k:'s'+i,sel,tip:{dim:s.c+' › '+s.s},sort:{top:sel?sel.s:1,pl:s.p,temp:s.t,l23:s.ck&&run.has(s.ck)?1:0},
+        cells:{top:sel?l22BadgeHtml(sel,l22Line(s.p==='g'?'Google':'Meta',s)):'',pl:s.p==='g'?'<span class="pb g">Google</span>':'<span class="pb m">Meta</span>',temp:tempBadge(s.t),
+          camp:s.c,dim:s.s,inv:s.inv,ld:s.ld,cpl:dv(s.inv,s.ld),v:s.v,roas:dv(s.fat,s.inv),vl:dv(s.fat,s.ld),
+          l23:s.ck?(run.has(s.ck)?'<span class="sig go">no L23</span>':'<span class="muted">fora</span>'):''}}; })
+    .filter(r=>fS==='all'||(r.sel&&r.sel.t===fS)).sort((a,b)=>b.cells.fat-a.cells.fat||b.cells.inv-a.cells.inv);
+  renderTable({id:'xSet',cols:[{key:'top',label:'TOP',type:'html',w:62},{key:'pl',label:'Canal',type:'html',w:76},{key:'temp',label:'Público',type:'html',w:76},{key:'camp',label:'Campanha L22',type:'dim',w:300},
+    {key:'dim',label:'Conjunto L22',type:'dim',w:330},{key:'l23',label:'Criativo no L23',type:'html',w:96},{key:'inv',label:'Invest. L22',type:'brl0',w:100},{key:'ld',label:'Leads',type:'int',w:72},{key:'cpl',label:'CPL',type:'brl',w:74},
+    {key:'v',label:'Vendas',type:'int',w:62},{key:'roas',label:'ROAS',type:'roas',heat:'roas',w:74},{key:'vl',label:'Valor do lead',type:'brl',w:92}],rows:setRows});
+}
+/* linhas da tabela de criativos (L22 ∪ L23 no período) + ação sugerida */
+function l22CreativeRows(X,rows){
+  const L={}; rows.forEach(r=>{ const nm=nameA(r.a), k=ckey(nm); if(!k) return; const o=L[k]||(L[k]={sp:0,ld:0,pg:0,pm:0,names:new Set(),pt:{}});
+    o.sp+=r.sp; o.ld+=r.ld; if(r.sp>0||r.ld>0){ o[r.p==='g'?'pg':'pm']=1; o.names.add(nm); } const b=o.pt[r.p+r.t]||(o.pt[r.p+r.t]={sp:0,ld:0}); b.sp+=r.sp; b.ld+=r.ld; });
+  const keys=new Set(Object.keys(X.cr).filter(k=>X.cr[k].all.inv>=300||X.cr[k].all.v>0).concat(Object.keys(L).filter(k=>L[k].sp>0)));
+  const pb=(g,m)=>(g?'<span class="pb g">G</span>':'')+(m?'<span class="pb m">M</span>':'');
+  return [...keys].map(k=>{ const c=X.cr[k]||null, l=L[k]||{sp:0,ld:0,pg:0,pm:0,names:new Set(),pt:{}};
+    const sel=c?l22Sel(c.all):null;
+    /* projeção: valor do lead do criativo no L22, suavizado pela média do canal × temperatura onde roda no L23 */
+    let baseF=0; Object.entries(l.pt).forEach(([pt,b])=>baseF+=b.ld*(X.VL[pt]||X.VL.all)); const baseVL=l.ld?baseF/l.ld:X.VL.all;
+    const vlc=c?(c.all.fat+L22K*baseVL)/(c.all.ld+L22K):baseVL, fatP=l.ld*vlc, roasP=dv(fatP,l.sp);
+    let act='none';
+    if(l.sp>0){ if(!c) act='new'; else if(sel.t==='cut') act='cut'; else if(sel.t==='top') act=roasP>=1.2?'scale':roasP>=0.8?'keep':'cplhi'; else act=roasP>=1.2?'keep':'watch'; }
+    else if(c){ if(sel.t==='top') act=c.all.v>=2?'test':'luck'; else if(sel.t==='cut') act='noreact'; }
+    const ORD={scale:9,test:8,keep:7,luck:6,watch:5,new:4,cplhi:3,cut:2,noreact:1,none:0};
+    const det=c?Object.entries(c.pt).filter(([,b])=>b.inv>=100).sort((a,b)=>b[1].inv-a[1].inv).map(([pt,b])=>`${pt[0]==='g'?'G':'M'}${pt[1]==='q'?'🔥':'❄️'} ${FMTT.roas(dv(b.fat,b.inv))}`).join(' · '):'';
+    const why=act==='scale'||act==='keep'?'L22 '+FMTT.roas(dv(c.all.fat,c.all.inv))+' · proj. '+FMTT.roas(roasP):act==='test'?FMTT.roas(dv(c.all.fat,c.all.inv))+' · '+intf(c.all.v)+' vendas':act==='cut'?'L22 '+FMTT.roas(dv(c.all.fat,c.all.inv))+' · '+brl0(l.sp)+' no L23':'';
+    return {k,c,sel,act,ord:ORD[act],why,name:c?c.name:[...l.names][0]||k,names:[...l.names],badge:sel?l22BadgeHtml(sel,'Criativo '+c.name+' · '+l22Line('Total L22',c.all)):'',
+      inv22:c?c.all.inv:0,fat22:c?c.all.fat:0,sp23:l.sp,ld23:l.ld,roasP:l.sp?roasP:null,fatP:l.ld?fatP:null,det,
+      pl22:c?pb(c.g.inv>0,c.m.inv>0):'',pl22t:c?(c.g.inv>0?'g':'')+(c.m.inv>0?'m':''):'',pl23:pb(l.pg,l.pm),pl23t:(l.pg?'g':'')+(l.pm?'m':'')};
+  });
+}
+
 /* ---------------- navegação ---------------- */
-const PAGES={funil:'Funil & Otimização',verba:'Metas de Verba',leads:'Leads & Metas',qualidade:'Qualidade & Perfil',paginas:'Visão das Páginas',grupos:'Pesquisa & Grupos',cbn:'Carboon · CBN & GPN (captação)'};
+const PAGES={funil:'Funil & Otimização',verba:'Metas de Verba',leads:'Leads & Metas',qualidade:'Qualidade & Perfil',paginas:'Visão das Páginas',grupos:'Pesquisa & Grupos',cbn:'Carboon · CBN & GPN (captação)',l22:'Cruzamento c/ Debriefing L22'};
 const PAGE_PLAT={funil:1,qualidade:1,paginas:1,cbn:1}, PAGE_TEMP={funil:1,qualidade:1,cbn:1};
-const RENDER={cbn:renderCbn,funil:renderFunil,verba:renderVerba,leads:renderLeads,qualidade:renderQual,paginas:renderPages,grupos:renderGrupos};
+const RENDER={l22:renderL22,cbn:renderCbn,funil:renderFunil,verba:renderVerba,leads:renderLeads,qualidade:renderQual,paginas:renderPages,grupos:renderGrupos};
 function setPage(p,noRender){
   if(!PAGES[p]) p='funil';
   const wasCbn=STATE.page==='cbn', isCbn=p==='cbn';

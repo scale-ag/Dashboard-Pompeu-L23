@@ -382,6 +382,25 @@ function EmitFase($rec,$active,$list,$isGrain){
   }
 }
 
+# ---- GEO (28/12, Central de KPIs): local do lead pelo WhatsApp -> UF (DDD) no Brasil, ou pais pelo DDI (igual ao webinar).
+$GEO_FROM = '2026-12-01'
+$DDD_UF = @{}
+foreach ($pair in @('11-19:SP','21,22,24:RJ','27,28:ES','31-35,37,38:MG','41-46:PR','47-49:SC','51,53,54,55:RS','61:DF','62,64:GO','63:TO','65,66:MT','67:MS','68:AC','69:RO','71,73,74,75,77:BA','79:SE','81,87:PE','82:AL','83:PB','84:RN','85,88:CE','86,89:PI','91,93,94:PA','92,97:AM','95:RR','96:AP','98,99:MA')) {
+  $uf = $pair.Split(':')[1]
+  foreach ($part in $pair.Split(':')[0].Split(',')) { if ($part.IndexOf('-') -ge 0) { $a = [int]$part.Split('-')[0]; $b = [int]$part.Split('-')[1]; for ($x = $a; $x -le $b; $x++) { $DDD_UF["$x"] = $uf } } else { $DDD_UF[$part] = $uf } }
+}
+$DDI_CC = [ordered]@{ '351' = 'PT'; '353' = 'IE'; '595' = 'PY'; '598' = 'UY'; '591' = 'BO'; '244' = 'AO'; '258' = 'MZ'; '1' = 'US'; '44' = 'GB'; '34' = 'ES'; '49' = 'DE'; '33' = 'FR'; '39' = 'IT'; '41' = 'CH'; '31' = 'NL'; '32' = 'BE'; '81' = 'JP'; '61' = 'AU'; '54' = 'AR'; '56' = 'CL'; '57' = 'CO'; '51' = 'PE'; '52' = 'MX'; '47' = 'NO'; '46' = 'SE'; '45' = 'DK'; '971' = 'AE'; '972' = 'IL' }
+function GeoOf($raw) {
+  $s = ([string]$raw).Trim(); $dg = $s -replace '\D', ''
+  if ($dg.Length -lt 10) { return '' }
+  $intl = $s.StartsWith('+') -or $s.StartsWith('00')
+  if ($s.StartsWith('00')) { $dg = $dg.Substring(2) }
+  if ($dg.StartsWith('55') -and ($dg.Length -eq 12 -or $dg.Length -eq 13)) { $u = $DDD_UF[$dg.Substring(2, 2)]; if ($u) { return $u } else { return '' } }
+  if (-not $intl -and ($dg.Length -eq 10 -or $dg.Length -eq 11)) { $u = $DDD_UF[$dg.Substring(0, 2)]; if ($u) { return $u } else { return '' } }
+  foreach ($k in $DDI_CC.Keys) { if ($dg.StartsWith($k)) { return '@' + $DDI_CC[$k] } }
+  return '@XX'
+}
+
 function Build-Funnel($cfg){
   $name=$cfg.label
   Write-Host ("===== Funil {0} ({1}) =====" -f $name,$cfg.key)
@@ -435,12 +454,13 @@ function Build-Funnel($cfg){
   $G_SPEND=HdrLike $qgh '*cost*'; $G_IMP=HdrLike $qgh 'impressions'; $G_CLK=HdrLike $qgh 'clicks'; $G_CONV=HdrLike $qgh 'conversions'
 
   # ---- indices de coluna (LEADS) ----
-  $L_DATE=-1;$L_CREATED=-1;$L_MAIL=-1;$L_USRC=-1;$L_UMED=-1;$L_UCONT=-1;$L_UTERM=-1;$L_UCAMP=-1;$L_STATE=-1;$L_CITY=-1;$L_TAG=-1;$L_PAGE=-1
+  $L_DATE=-1;$L_CREATED=-1;$L_MAIL=-1;$L_USRC=-1;$L_UMED=-1;$L_UCONT=-1;$L_UTERM=-1;$L_UCAMP=-1;$L_STATE=-1;$L_CITY=-1;$L_TAG=-1;$L_PAGE=-1;$L_WA=-1
   if($leadsOk){
     $L_DATE=HdrLike $lh 'date'; $L_CREATED=HdrLike $lh 'createdat'; $L_MAIL=HdrLike $lh 'email'
     $L_USRC=HdrLike $lh 'utm_source'; $L_UMED=HdrLike $lh 'utm_medium'; $L_UCONT=HdrLike $lh 'utm_content'
     $L_UTERM=HdrLike $lh 'utm_term'; $L_UCAMP=HdrLike $lh 'utm_campaign'
     $L_STATE=HdrLike $lh 'state'; $L_CITY=HdrLike $lh 'city'; $L_TAG=HdrLike $lh 'tag'; $L_PAGE=HdrLike $lh 'page'
+    $L_WA=HdrLike $lh 'whatsapp'
     if($L_MAIL -lt 0 -or $L_UCAMP -lt 0){ $leadsOk=$false; Write-Host ("AVISO: [$name] leads sem colunas esperadas (email/utm_campaign) -> funil sem leads") }
   }
 
@@ -584,6 +604,7 @@ function Build-Funnel($cfg){
   $leadUtm=@{}   # email -> {fonte(rede), meio(utm_medium), campanha(utm_campaign)} p/ os filtros da aba Perfil
   $adPageVotes=@{}  # chave canal|camp|adset|ad -> {page: contagem} (pra mapear anuncio->landing page via leads)
   $adsetPageVotes=@{}; $campPageVotes=@{}  # fallback: canal|camp|adset e canal|camp -> {page: contagem}
+  $geoCells=@{}; $geoNames=New-Object System.Collections.Generic.List[string]; $geoNIx=@{}   # 28/12 Central de KPIs: 'd|p|ci|ai|local' -> leads (ci/ai = indice em geoNames)
   $tagMust = if($cfg.Contains('tagMust') -and $cfg.tagMust){ [string]$cfg.tagMust } else { '' }; $nForeign=0
   $segOn = [bool]($cfg.Contains('segGoals') -and $cfg.segGoals); $segDay=@{}   # leads/dia por segmento (so funis c/ segGoals)
   # diagnostico (19/12): leads PAGOS dos ultimos 2 dias sem campanha casada, e leads de outra tag -> log do Actions (so nomes de campanha)
@@ -619,6 +640,10 @@ function Build-Funnel($cfg){
       $ck="$plat|$cName"; if(-not $campPageVotes.ContainsKey($ck)){ $campPageVotes[$ck]=@{} }
       if(-not $campPageVotes[$ck].ContainsKey($page)){ $campPageVotes[$ck][$page]=0 }; $campPageVotes[$ck][$page]++
     } else { $cName=$SENT; $sName=$SENT; $aName=$SENT }
+    if($L_WA -ge 0 -and $d -ge $GEO_FROM -and $d -match '^\d{4}-\d{2}-\d{2}$'){ $gl=GeoOf (Cell $r $L_WA); if($gl -ne ''){
+      if($plat -ne ''){ $gk2=@(); foreach($nm in @($cName,$aName)){ if(-not $geoNIx.ContainsKey($nm)){ $geoNIx[$nm]=$geoNames.Count; $geoNames.Add($nm) }; $gk2+=$geoNIx[$nm] }
+        $gq="$d|$($plat.Substring(0,1))|$($gk2[0])|$($gk2[1])|$gl" } else { $gq="$d|o|||$gl" }
+      $geoCells[$gq]=[int]$geoCells[$gq]+1 } }
     Bump $dState $stt; Bump $dCity $cty; Bump $dChannel $chan
     $sub = SrcSub $chan $term $cont; BumpSub $dChSub $chan $sub   # detalhe da fonte (bio/stories/grupo...)
     # ---- diario: leads por rede (granular) + pago/org por dia ----
@@ -889,6 +914,7 @@ function Build-Funnel($cfg){
     tiktokDaily=@($tiktokDaily); tiktokGoal=$tiktokGoal
     segGoals=$(if($segOn){ @($cfg.segGoals | ForEach-Object { [pscustomobject]$_ }) }else{ @() }); segDaily=@($segDaily)
     pagesRows=@($pagesRows)
+    geoLoc=[pscustomobject]@{ from=$GEO_FROM; names=@($geoNames); rows=@($geoCells.Keys | ForEach-Object { "$_|$($geoCells[$_])" }) }   # 28/12: Central de KPIs (UF pelo DDD / pais pelo DDI)
 
     engage=[pscustomobject]@{
       leads=$leadRows.Count

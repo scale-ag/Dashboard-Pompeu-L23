@@ -8,7 +8,8 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <link rel="stylesheet" href="hm.css?t=20261215a">
 <link rel="stylesheet" href="funil.css?t=20261215a">
-<link rel="stylesheet" href="l23.css?t=20261223b">
+<link rel="stylesheet" href="l23.css?t=20261228a" >
+<link rel="stylesheet" href="kpi.css?t=20261228a">
 </head>
 <body>
 <input type="checkbox" id="navToggle">
@@ -16,6 +17,7 @@
   <aside class="sidebar">
     <div class="logo"><div class="logo-main">Alberto Pompeu</div><div class="logo-sub">SIP-L23 · Captação</div></div>
     <div class="sec">Dashboards</div>
+    <div class="nav-item" data-page="kpi"><span class="ic">◉</span> Central de KPIs</div>
     <div class="nav-item active" data-page="funil"><span class="ic">◱</span> Funil &amp; Otimização</div>
     <div class="nav-item" data-page="verba"><span class="ic">◎</span> Metas de Verba</div>
     <div class="nav-item" data-page="leads"><span class="ic">◉</span> Leads &amp; Metas</div>
@@ -128,6 +130,7 @@
       <div class="page hm" id="page-paginas"><div id="pRoot"></div></div>
       <div class="page hm" id="page-grupos"><div id="gRoot"></div></div>
       <div class="page hm" id="page-l22"><div id="xRoot"></div></div>
+      <div class="page" id="page-kpi"><div id="kpiRoot"></div></div>
 
       <div class="page hm" id="page-cbn">
         <div id="cbnWarn"></div>
@@ -178,6 +181,8 @@
 
 <script>document.write('<script src="data.js?t='+Date.now()+'"><\/script>');</script>
 <script src="debrief-l22.js?t=20261223b"></script>
-<script src="l23.js?t=20261223b"></script>
+<script src="globe-dots.js?t=20261228a"></script>
+<script src="l23.js?t=20261228a"></script>
+<script src="kpi.js?t=20261228a"></script>
 </body>
 </html>

@@ -1419,10 +1419,42 @@ function l22CreativeRows(X,rows){
   });
 }
 
+
+/* ---------------- API p/ a Central de KPIs (kpi.js, 28/12) ---------------- */
+/* meta de investimento dinâmica por dia num intervalo (mesma conta do topo do Funil): soma das metas diárias de f a t */
+function goalRange(f,t){
+  const start=DM_L23[0], R={}; Object.keys(GP_LV).forEach(k=>R[k]=0); if(!start) return R;
+  const cum={gq:0,gf:0,mq:0,mf:0};
+  for(let d=start; d<=t&&d<=TODAY_REAL; d=addDays(d,1)){
+    const sp=GP_SPD[d]||{gq:0,gf:0,mq:0,mf:0};
+    if(d>=f){ const left=d<=GOAL.date?ndays(d,GOAL.date):0;
+      Object.entries(GP_LV).forEach(([k,bs])=>{ const done=bs.reduce((s,b)=>s+cum[b],0); R[k]+=left?Math.max(0,GOAL.total*gpShare(k)-done)/left:0; }); }
+    Object.keys(cum).forEach(b=>cum[b]+=sp[b]);
+  }
+  const m=mf(); return {g:R.g, m:R.m*m, all:R.g+R.m*m};
+}
+/* células de local do lead (build: UF pelo DDD / país pelo DDI) já com índices de campanha/anúncio do grain */
+let GEO_CELLS=null;
+function geoCells(){
+  if(GEO_CELLS) return GEO_CELLS;
+  const G=D.geoLoc||{}, nm=arr(G.names); GEO_CELLS=[];
+  arr(G.rows).forEach(s=>{ const p=String(s).split('|'); if(p.length<6) return;
+    const o={d:p[0],p:p[1],loc:p[4],n:+p[5]||0,c:-1,a:-1};
+    if(p[1]!=='o'){ const cn=nm[+p[2]], an=nm[+p[3]]; o.c=IX.c.has(cn)?IX.c.get(cn):-1; o.a=IX.a.has(an)?IX.a.get(an):-1; }
+    GEO_CELLS.push(o); });
+  return GEO_CELLS;
+}
+window.L23_API={
+  get TODAY(){return TODAY_REAL;}, get DMIN(){return DM_L23[0];}, get tax(){return STATE.tax;},
+  D, SIP, GRAIN:GRAIN_L23, GOAL, TAX, newB, add, derive, aggBy, mf, addDays, ndays, brdate, br5, nameC, nameS, nameA,
+  goalRange, geoCells, topBadge:(dim,name,a)=>topBadgeL23(dim,name,a), l22:()=>l22Index(), ckey, tOfName, L22K, DB22,
+  fmt:{brl,brl0,pct,pct1,intf,nf2,esc}
+};
+
 /* ---------------- navegação ---------------- */
-const PAGES={funil:'Funil & Otimização',verba:'Metas de Verba',leads:'Leads & Metas',qualidade:'Qualidade & Perfil',paginas:'Visão das Páginas',grupos:'Pesquisa & Grupos',cbn:'Carboon · CBN & GPN (captação)',l22:'Cruzamento c/ Debriefing L22'};
+const PAGES={funil:'Funil & Otimização',verba:'Metas de Verba',leads:'Leads & Metas',qualidade:'Qualidade & Perfil',paginas:'Visão das Páginas',grupos:'Pesquisa & Grupos',cbn:'Carboon · CBN & GPN (captação)',l22:'Cruzamento c/ Debriefing L22',kpi:'Central de KPIs'};
 const PAGE_PLAT={funil:1,qualidade:1,paginas:1,cbn:1}, PAGE_TEMP={funil:1,qualidade:1,cbn:1};
-const RENDER={l22:renderL22,cbn:renderCbn,funil:renderFunil,verba:renderVerba,leads:renderLeads,qualidade:renderQual,paginas:renderPages,grupos:renderGrupos};
+const RENDER={kpi:()=>{ if(window.KPI_RENDER) window.KPI_RENDER($('kpiRoot')); },l22:renderL22,cbn:renderCbn,funil:renderFunil,verba:renderVerba,leads:renderLeads,qualidade:renderQual,paginas:renderPages,grupos:renderGrupos};
 function setPage(p,noRender){
   if(!PAGES[p]) p='funil';
   const wasCbn=STATE.page==='cbn', isCbn=p==='cbn';
@@ -1437,6 +1469,7 @@ function setPage(p,noRender){
   $('ptitle').textContent=PAGES[p];
   document.body.classList.toggle('no-plat',!PAGE_PLAT[p]); document.body.classList.toggle('no-temp',!PAGE_TEMP[p]);
   document.body.classList.toggle('no-period',p==='verba');
+  document.body.classList.toggle('pg-kpi',p==='kpi'); if(p!=='kpi'&&window.KPI_STOP) window.KPI_STOP();
   $('navToggle').checked=false;
   if(location.hash.slice(1)!==p) history.replaceState(null,'','#'+p);
   syncDateInputs();
